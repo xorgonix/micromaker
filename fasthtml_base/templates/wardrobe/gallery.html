@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+
+{% block title %}Wardrobe - {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex justify-between items-center">
+    <div>
+      <h1 class="text-3xl font-bold">Wardrobe Tracker</h1>
+      <p class="text-sm opacity-70 mt-1">Track outfits and their performance</p>
+    </div>
+    <button class="btn btn-primary" onclick="add_item_modal.showModal()">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+      </svg>
+      Add Item
+    </button>
+  </div>
+
+  <!-- Stats Cards -->
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+    <div class="stat bg-base-100 rounded-box shadow">
+      <div class="stat-title">Total Items</div>
+      <div class="stat-value text-primary">{{ stats.total_items }}</div>
+    </div>
+    <div class="stat bg-base-100 rounded-box shadow">
+      <div class="stat-title">Times Worn</div>
+      <div class="stat-value">{{ stats.total_wears or 0 }}</div>
+    </div>
+    <div class="stat bg-base-100 rounded-box shadow">
+      <div class="stat-title">Total Tips</div>
+      <div class="stat-value text-success">${{ "%.0f"|format((stats.total_tips or 0) / 100) }}</div>
+    </div>
+    <div class="stat bg-base-100 rounded-box shadow">
+      <div class="stat-title">PPV Revenue</div>
+      <div class="stat-value text-secondary">${{ "%.0f"|format((stats.total_ppv or 0) / 100) }}</div>
+    </div>
+    <div class="stat bg-base-100 rounded-box shadow">
+      <div class="stat-title">Avg/Wear</div>
+      <div class="stat-value text-accent">${{ "%.0f"|format((stats.avg_per_wear or 0) / 100) }}</div>
+    </div>
+  </div>
+
+  <!-- Filters and Sort -->
+  <div class="card bg-base-100 shadow">
+    <div class="card-body p-4">
+      <div class="flex flex-wrap gap-4 items-center justify-between">
+        <!-- Category Filter -->
+        <div role="tablist" class="tabs tabs-boxed">
+          <a role="tab" class="tab {% if not category_filter or category_filter == 'all' %}tab-active{% endif %}" href="/wardrobe">All</a>
+          <a role="tab" class="tab {% if category_filter == 'lingerie' %}tab-active{% endif %}" href="/wardrobe?category=lingerie">Lingerie</a>
+          <a role="tab" class="tab {% if category_filter == 'casual' %}tab-active{% endif %}" href="/wardrobe?category=casual">Casual</a>
+          <a role="tab" class="tab {% if category_filter == 'cosplay' %}tab-active{% endif %}" href="/wardrobe?category=cosplay">Cosplay</a>
+          <a role="tab" class="tab {% if category_filter == 'athletic' %}tab-active{% endif %}" href="/wardrobe?category=athletic">Athletic</a>
+          <a role="tab" class="tab {% if category_filter == 'swimwear' %}tab-active{% endif %}" href="/wardrobe?category=swimwear">Swimwear</a>
+        </div>
+
+        <!-- Sort -->
+        <div class="flex gap-2 items-center">
+          <span class="text-sm opacity-70">Sort by:</span>
+          <select class="select select-bordered select-sm" onchange="window.location.href='/wardrobe?category={{ category_filter or 'all' }}&sort=' + this.value">
+            <option value="created_at" {% if sort_by == 'created_at' %}selected{% endif %}>Newest</option>
+            <option value="name" {% if sort_by == 'name' %}selected{% endif %}>Name</option>
+            <option value="performance" {% if sort_by == 'performance' %}selected{% endif %}>Performance</option>
+            <option value="times_worn" {% if sort_by == 'times_worn' %}selected{% endif %}>Most Worn</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Performers -->
+  {% if top_performers %}
+  <div class="card bg-gradient-to-r from-primary to-secondary text-primary-content shadow">
+    <div class="card-body">
+      <h2 class="card-title">🔥 Top Performers</h2>
+      <div class="grid grid-cols-1 md:grid-cols-5 gap-4 mt-2">
+        {% for item in top_performers %}
+        <div class="text-center">
+          <div class="font-bold text-lg">{{ item.name }}</div>
+          <div class="text-sm opacity-90">${{ "%.0f"|format((item.total_revenue or 0) / 100) }} total</div>
+          <div class="text-xs opacity-70">{{ item.times_worn }} wears</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Wardrobe Grid -->
+  {% if items %}
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+    {% for item in items %}
+    <div class="card bg-base-100 shadow hover:shadow-xl transition-shadow">
+      <div class="card-body">
+        <div class="flex justify-between items-start">
+          <h3 class="card-title text-base">{{ item.name }}</h3>
+          <div class="badge badge-outline badge-sm">{{ item.category }}</div>
+        </div>
+        
+        {% if item.description %}
+        <p class="text-sm opacity-70">{{ item.description[:60] }}{% if item.description|length > 60 %}...{% endif %}</p>
+        {% endif %}
+
+        {% if item.tags %}
+        <div class="flex flex-wrap gap-1 mt-2">
+          {% for tag in item.tags.split(',')[:3] %}
+          <span class="badge badge-ghost badge-xs">{{ tag.strip() }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Performance Stats -->
+        <div class="divider my-2"></div>
+        <div class="grid grid-cols-3 gap-2 text-center text-xs">
+          <div>
+            <div class="font-semibold">{{ item.times_worn }}</div>
+            <div class="opacity-60">wears</div>
+          </div>
+          <div>
+            <div class="font-semibold text-success">${{ "%.0f"|format((item.total_tips or 0) / 100) }}</div>
+            <div class="opacity-60">tips</div>
+          </div>
+          <div>
+            <div class="font-semibold text-secondary">${{ "%.0f"|format((item.total_ppv_revenue or 0) / 100) }}</div>
+            <div class="opacity-60">PPV</div>
+          </div>
+        </div>
+
+        {% if item.times_worn > 0 %}
+        <div class="text-center mt-2">
+          <div class="badge badge-accent badge-sm">
+            ${{ "%.2f"|format(((item.total_tips or 0) + (item.total_ppv_revenue or 0)) / item.times_worn / 100) }}/wear
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="card-actions justify-end mt-4">
+          <button class="btn btn-sm btn-ghost" onclick="recordWear{{ item.id }}()">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+            </svg>
+            Wore It
+          </button>
+          <button class="btn btn-sm btn-outline" onclick="editItem{{ item.id }}()">Edit</button>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card bg-base-100 shadow">
+    <div class="card-body text-center">
+      <p class="text-lg opacity-70">No wardrobe items yet</p>
+      <p class="text-sm opacity-60 mt-2">Click "Add Item" to start tracking your outfits!</p>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Add Item Modal -->
+<dialog id="add_item_modal" class="modal">
+  <div class="modal-box">
+    <h3 class="font-bold text-lg mb-4">Add Wardrobe Item</h3>
+    <form method="post" action="/wardrobe/create" class="space-y-4">
+      <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+        <legend class="fieldset-legend">Item Details</legend>
+        
+        <label class="label">Name</label>
+        <input type="text" name="name" class="input input-bordered w-full" placeholder="Red lace bodysuit" required>
+
+        <label class="label">Category</label>
+        <select name="category" class="select select-bordered w-full">
+          <option value="lingerie">Lingerie</option>
+          <option value="casual">Casual</option>
+          <option value="cosplay">Cosplay</option>
+          <option value="athletic">Athletic</option>
+          <option value="formal">Formal</option>
+          <option value="swimwear">Swimwear</option>
+          <option value="other">Other</option>
+        </select>
+
+        <label class="label">Description</label>
+        <textarea name="description" class="textarea textarea-bordered w-full" rows="2" placeholder="Details about this item..."></textarea>
+
+        <label class="label">Tags (comma-separated)</label>
+        <input type="text" name="tags" class="input input-bordered w-full" placeholder="red, lace, bodysuit">
+
+        <label class="label">Primary Color</label>
+        <input type="text" name="color_primary" class="input input-bordered w-full" placeholder="Red">
+
+        <label class="label">Notes (Private)</label>
+        <textarea name="notes" class="textarea textarea-bordered w-full" rows="2" placeholder="Private notes..."></textarea>
+      </fieldset>
+
+      <div class="modal-action">
+        <button type="button" class="btn" onclick="add_item_modal.close()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Item</button>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop">
+    <button>close</button>
+  </form>
+</dialog>
+
+<!-- Generate Edit and Wear modals for each item -->
+{% for item in items %}
+<script>
+function editItem{{ item.id }}() {
+  const modal = `
+  <dialog id="edit_modal_{{ item.id }}" class="modal modal-open">
+    <div class="modal-box">
+      <h3 class="font-bold text-lg mb-4">Edit: {{ item.name|replace("'", "\\'") }}</h3>
+      <form method="post" action="/wardrobe/{{ item.id }}/update" class="space-y-4">
+        <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+          <legend class="fieldset-legend">Item Details</legend>
+          
+          <label class="label">Name</label>
+          <input type="text" name="name" class="input input-bordered w-full" value="{{ item.name|replace('"', '&quot;') }}">
+
+          <label class="label">Category</label>
+          <select name="category" class="select select-bordered w-full">
+            <option value="lingerie" {% if item.category == 'lingerie' %}selected{% endif %}>Lingerie</option>
+            <option value="casual" {% if item.category == 'casual' %}selected{% endif %}>Casual</option>
+            <option value="cosplay" {% if item.category == 'cosplay' %}selected{% endif %}>Cosplay</option>
+            <option value="athletic" {% if item.category == 'athletic' %}selected{% endif %}>Athletic</option>
+            <option value="formal" {% if item.category == 'formal' %}selected{% endif %}>Formal</option>
+            <option value="swimwear" {% if item.category == 'swimwear' %}selected{% endif %}>Swimwear</option>
+            <option value="other" {% if item.category == 'other' %}selected{% endif %}>Other</option>
+          </select>
+
+          <label class="label">Description</label>
+          <textarea name="description" class="textarea textarea-bordered w-full" rows="2">{{ item.description or '' }}</textarea>
+
+          <label class="label">Tags</label>
+          <input type="text" name="tags" class="input input-bordered w-full" value="{{ item.tags or '' }}">
+
+          <label class="label">Primary Color</label>
+          <input type="text" name="color_primary" class="input input-bordered w-full" value="{{ item.color_primary or '' }}">
+
+          <label class="label">Notes</label>
+          <textarea name="notes" class="textarea textarea-bordered w-full" rows="2">{{ item.notes or '' }}</textarea>
+        </fieldset>
+
+        <div class="modal-action">
+          <button type="button" class="btn btn-error" onclick="if(confirm('Delete this item?')) { window.location.href='/wardrobe/{{ item.id }}/delete'; }">Delete</button>
+          <button type="button" class="btn" onclick="document.getElementById('edit_modal_{{ item.id }}').close()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+    <form method="dialog" class="modal-backdrop">
+      <button onclick="document.getElementById('edit_modal_{{ item.id }}').remove()">close</button>
+    </form>
+  </dialog>`;
+  document.body.insertAdjacentHTML('beforeend', modal);
+}
+
+function recordWear{{ item.id }}() {
+  const modal = `
+  <dialog id="wear_modal_{{ item.id }}" class="modal modal-open">
+    <div class="modal-box">
+      <h3 class="font-bold text-lg mb-4">Record Wear: {{ item.name|replace("'", "\\'") }}</h3>
+      <form method="post" action="/wardrobe/{{ item.id }}/wear" class="space-y-4">
+        <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+          <legend class="fieldset-legend">Performance</legend>
+          
+          <label class="label">Tips Received ($)</label>
+          <input type="number" name="tips" class="input input-bordered w-full" placeholder="0" min="0" step="0.01" value="0">
+
+          <label class="label">PPV Revenue ($)</label>
+          <input type="number" name="ppv_revenue" class="input input-bordered w-full" placeholder="0" min="0" step="0.01" value="0">
+
+          <label class="label">Date Worn</label>
+          <input type="date" name="last_worn_date" class="input input-bordered w-full" value="{{ today }}">
+        </fieldset>
+
+        <div class="modal-action">
+          <button type="button" class="btn" onclick="document.getElementById('wear_modal_{{ item.id }}').close()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Record</button>
+        </div>
+      </form>
+    </div>
+    <form method="dialog" class="modal-backdrop">
+      <button onclick="document.getElementById('wear_modal_{{ item.id }}').remove()">close</button>
+    </form>
+  </dialog>`;
+  document.body.insertAdjacentHTML('beforeend', modal);
+}
+</script>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics - {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex justify-between items-center">
+    <div>
+      <h1 class="text-3xl font-bold">Analytics</h1>
+      <p class="text-sm opacity-70 mt-1">Revenue and performance insights</p>
+    </div>
+    <div class="flex gap-2">
+      <a href="/analytics/export?days={{ selected_days }}" class="btn btn-outline btn-sm">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        Export CSV
+      </a>
+      <button class="btn btn-primary btn-sm" onclick="upload_modal.showModal()">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+        </svg>
+        Upload CSV
+      </button>
+    </div>
+  </div>
+
+  <!-- Date Range Selector -->
+  <div class="flex flex-wrap gap-2 items-center">
+    <span class="text-sm font-semibold opacity-70">Time Period:</span>
+    <div role="tablist" class="tabs tabs-boxed">
+      <a role="tab" class="tab {% if selected_days == 7 %}tab-active{% endif %}" href="/analytics?days=7">7 Days</a>
+      <a role="tab" class="tab {% if selected_days == 30 %}tab-active{% endif %}" href="/analytics?days=30">30 Days</a>
+      <a role="tab" class="tab {% if selected_days == 90 %}tab-active{% endif %}" href="/analytics?days=90">90 Days</a>
+      <a role="tab" class="tab {% if selected_days == 365 %}tab-active{% endif %}" href="/analytics?days=365">1 Year</a>
+      <a role="tab" class="tab {% if selected_days == 999999 %}tab-active{% endif %}" href="/analytics?days=999999">All Time</a>
+    </div>
+  </div>
+
+  {% if messages %}
+  <div class="alert alert-success">
+    <span>{{ messages[0] }}</span>
+  </div>
+  {% endif %}
+
+  {% if errors %}
+  <div class="alert alert-error">
+    <span>{{ errors[0] }}</span>
+  </div>
+  {% endif %}
+
+  <!-- KPI Cards -->
+  <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+    <div class="stat bg-base-100 rounded-box shadow">
+      <div class="stat-title">Total Revenue ({{ selected_days if selected_days < 365000 else 'All' }} {% if selected_days < 365000 %}Days{% else %}Time{% endif %})</div>
+      <div class="stat-value text-primary">${{ "%.2f"|format(summary.total_revenue / 100) }}</div>
+      <div class="stat-desc {% if summary.revenue_delta_pct >= 0 %}text-success{% else %}text-error{% endif %}">
+        {{ summary.revenue_delta_pct }}% vs previous period
+      </div>
+    </div>
+
+    <div class="stat bg-base-100 rounded-box shadow">
+      <div class="stat-title">Subscriptions</div>
+      <div class="stat-value">${{ "%.2f"|format(summary.subs_revenue / 100) }}</div>
+      <div class="stat-desc">{{ summary.current_subs }} active subs</div>
+    </div>
+
+    <div class="stat bg-base-100 rounded-box shadow">
+      <div class="stat-title">Tips</div>
+      <div class="stat-value">${{ "%.2f"|format(summary.tips_revenue / 100) }}</div>
+      <div class="stat-desc">From fan tips</div>
+    </div>
+
+    <div class="stat bg-base-100 rounded-box shadow">
+      <div class="stat-title">PPV Revenue</div>
+      <div class="stat-value">${{ "%.2f"|format(summary.ppv_revenue / 100) }}</div>
+      <div class="stat-desc">Pay-per-view sales</div>
+    </div>
+  </div>
+
+  <!-- Charts Section -->
+  {% if chart_data.dates %}
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Revenue Trend Chart -->
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <h3 class="card-title">Revenue Trend ({{ selected_days if selected_days < 365000 else 'All' }} {% if selected_days < 365000 %}Days{% else %}Time{% endif %})</h3>
+        <div id="revenue-trend-chart"></div>
+      </div>
+    </div>
+
+    <!-- Revenue Breakdown Pie Chart -->
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <h3 class="card-title">Revenue Breakdown</h3>
+        <div id="revenue-pie-chart"></div>
+      </div>
+    </div>
+
+    <!-- Subscriber Growth Chart -->
+    <div class="card bg-base-100 shadow lg:col-span-2">
+      <div class="card-body">
+        <h3 class="card-title">Subscriber Activity</h3>
+        <div id="subscriber-chart"></div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Earnings Table -->
+  <div class="card bg-base-100 shadow">
+    <div class="card-body">
+      <h2 class="card-title">Recent Earnings</h2>
+      
+      {% if earnings %}
+      <div class="overflow-x-auto">
+        <table class="table table-zebra">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Platform</th>
+              <th>Subscriptions</th>
+              <th>Tips</th>
+              <th>PPV</th>
+              <th>Other</th>
+              <th>Total</th>
+              <th>Subs</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in earnings %}
+            <tr>
+              <td>{{ row.date }}</td>
+              <td><span class="badge">{{ row.platform }}</span></td>
+              <td>${{ "%.2f"|format(row.subs_revenue / 100) }}</td>
+              <td>${{ "%.2f"|format(row.tips_revenue / 100) }}</td>
+              <td>${{ "%.2f"|format(row.ppv_revenue / 100) }}</td>
+              <td>${{ "%.2f"|format(row.other_revenue / 100) }}</td>
+              <td class="font-semibold">${{ "%.2f"|format(row.total / 100) }}</td>
+              <td>
+                {{ row.total_subs }}
+                {% if row.new_subs > 0 %}
+                <span class="text-success text-xs">(+{{ row.new_subs }})</span>
+                {% endif %}
+                {% if row.churned_subs > 0 %}
+                <span class="text-error text-xs">(-{{ row.churned_subs }})</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="alert">
+        <span>No earnings data yet. Upload a CSV to get started!</span>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Upload Modal -->
+<dialog id="upload_modal" class="modal">
+  <div class="modal-box">
+    <h3 class="font-bold text-lg mb-2">Upload Earnings CSV</h3>
+    <p class="text-sm opacity-70 mb-4">
+      Upload your earnings export from OnlyFans, Patreon, or other platforms.
+    </p>
+    
+    <form method="post" action="/analytics/upload" enctype="multipart/form-data">
+      <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+        <legend class="fieldset-legend">Import Details</legend>
+        
+        <label class="label">Platform</label>
+        <select name="platform" class="select select-bordered w-full" required>
+          <option value="onlyfans">OnlyFans</option>
+          <option value="patreon">Patreon</option>
+          <option value="other">Other</option>
+        </select>
+
+        <label class="label">CSV File</label>
+        <input type="file" name="csv_file" accept=".csv" class="file-input file-input-bordered w-full" required />
+      </fieldset>
+
+      <div class="modal-action">
+        <button type="submit" class="btn btn-primary">Upload</button>
+        <button type="button" class="btn" onclick="upload_modal.close()">Cancel</button>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop">
+    <button>close</button>
+  </form>
+</dialog>
+
+{% if chart_data.dates %}
+<script>
+// Revenue Trend Chart
+const revenueTrendData = [{
+  x: {{ chart_data.dates | tojson }},
+  y: {{ chart_data.revenue | tojson }},
+  name: 'Total Revenue',
+  type: 'scatter',
+  mode: 'lines+markers',
+  line: {color: '#570df8', width: 3},
+  marker: {size: 8}
+}, {
+  x: {{ chart_data.dates | tojson }},
+  y: {{ chart_data.subs_revenue | tojson }},
+  name: 'Subscriptions',
+  type: 'scatter',
+  mode: 'lines',
+  line: {color: '#f000b8', width: 2, dash: 'dot'}
+}, {
+  x: {{ chart_data.dates | tojson }},
+  y: {{ chart_data.tips_revenue | tojson }},
+  name: 'Tips',
+  type: 'scatter',
+  mode: 'lines',
+  line: {color: '#37cdbe', width: 2, dash: 'dot'}
+}, {
+  x: {{ chart_data.dates | tojson }},
+  y: {{ chart_data.ppv_revenue | tojson }},
+  name: 'PPV',
+  type: 'scatter',
+  mode: 'lines',
+  line: {color: '#fbbd23', width: 2, dash: 'dot'}
+}];
+
+const revenueTrendLayout = {
+  xaxis: {title: 'Date'},
+  yaxis: {title: 'Revenue ($)'},
+  hovermode: 'x unified',
+  showlegend: true,
+  legend: {x: 0, y: 1},
+  margin: {l: 50, r: 30, t: 30, b: 50}
+};
+
+Plotly.newPlot('revenue-trend-chart', revenueTrendData, revenueTrendLayout, {responsive: true});
+
+// Revenue Breakdown Pie Chart
+const totalSubs = {{ summary.subs_revenue }};
+const totalTips = {{ summary.tips_revenue }};
+const totalPPV = {{ summary.ppv_revenue }};
+
+if (totalSubs + totalTips + totalPPV > 0) {
+  const revenuePieData = [{
+    values: [totalSubs / 100, totalTips / 100, totalPPV / 100],
+    labels: ['Subscriptions', 'Tips', 'PPV'],
+    type: 'pie',
+    marker: {
+      colors: ['#f000b8', '#37cdbe', '#fbbd23']
+    },
+    textinfo: 'label+percent',
+    textposition: 'inside'
+  }];
+
+  const revenuePieLayout = {
+    showlegend: true,
+    margin: {l: 20, r: 20, t: 30, b: 20}
+  };
+
+  Plotly.newPlot('revenue-pie-chart', revenuePieData, revenuePieLayout, {responsive: true});
+}
+
+// Subscriber Activity Chart
+const subscriberData = [{
+  x: {{ chart_data.dates | tojson }},
+  y: {{ chart_data.total_subs | tojson }},
+  name: 'Total Subscribers',
+  type: 'scatter',
+  mode: 'lines+markers',
+  line: {color: '#570df8', width: 3},
+  yaxis: 'y1'
+}, {
+  x: {{ chart_data.dates | tojson }},
+  y: {{ chart_data.new_subs | tojson }},
+  name: 'New Subs',
+  type: 'bar',
+  marker: {color: '#37cdbe'},
+  yaxis: 'y2'
+}, {
+  x: {{ chart_data.dates | tojson }},
+  y: {{ chart_data.churned_subs | tojson }},
+  name: 'Churned',
+  type: 'bar',
+  marker: {color: '#f87272'},
+  yaxis: 'y2'
+}];
+
+const subscriberLayout = {
+  xaxis: {title: 'Date'},
+  yaxis: {title: 'Total Subscribers', side: 'left'},
+  yaxis2: {title: 'New/Churned', overlaying: 'y', side: 'right'},
+  hovermode: 'x unified',
+  showlegend: true,
+  legend: {x: 0, y: 1},
+  margin: {l: 50, r: 50, t: 30, b: 50}
+};
+
+Plotly.newPlot('subscriber-chart', subscriberData, subscriberLayout, {responsive: true});
+</script>
+{% endif %}
+{% endblock %}

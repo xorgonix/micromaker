@@ -1,0 +1,31 @@
+# Workspace-local tool state
+.factory/
+.history/
+.history-files/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+
+# Environment and local secrets
+.env
+*.env
+.sesskey
+
+# Local databases and runtime files
+*.sqlite
+*.sqlite3
+
+# Test and tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS/editor cruft
+.DS_Store
+Thumbs.db

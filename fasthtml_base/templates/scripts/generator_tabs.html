@@ -1,0 +1,474 @@
+{% extends "base.html" %}
+
+{% block title %}AI Content Generator - {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div>
+    <h1 class="text-3xl font-bold">AI Content Generator</h1>
+    <p class="text-sm opacity-70 mt-1">Powered by uncensored AI - Create captions, ideas, DM responses & more</p>
+  </div>
+
+  <!-- Tabbed Interface -->
+  <div role="tablist" class="tabs tabs-lifted">
+    <input type="radio" name="ai_tabs" role="tab" class="tab" aria-label="Captions" {% if not tab or tab == 'captions' %}checked="checked"{% endif %} />
+    <div role="tabpanel" class="tab-content bg-base-100 border-base-300 rounded-box p-6">
+      <h2 class="text-2xl font-bold mb-4">Caption Generator</h2>
+      <form method="post" action="/scripts/generate" class="space-y-4">
+        <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+          <legend class="fieldset-legend">Caption Details</legend>
+          
+          <label class="label">Content Type</label>
+          <select name="content_type" class="select select-bordered w-full">
+            <option>Selfie</option>
+            <option>Gym/Workout</option>
+            <option>Outfit</option>
+            <option>Behind the Scenes</option>
+            <option>Morning/Night</option>
+            <option>Food/Lifestyle</option>
+            <option>Tease/Preview</option>
+          </select>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="label">Tone</label>
+              <select name="tone" class="select select-bordered w-full">
+                <option>flirty</option>
+                <option>playful</option>
+                <option>confident</option>
+                <option>mysterious</option>
+              </select>
+            </div>
+            <div>
+              <label class="label">Length</label>
+              <select name="length" class="select select-bordered w-full">
+                <option value="short">Short</option>
+                <option value="medium" selected>Medium</option>
+                <option value="long">Long</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="label">Additional Context (Optional)</label>
+          <textarea name="context" class="textarea textarea-bordered w-full" rows="2" placeholder="e.g., wearing red dress, at the beach..."></textarea>
+
+          <label class="label">Number of Captions</label>
+          <input type="number" name="count" value="5" min="1" max="10" class="input input-bordered w-full" />
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary btn-block">Generate Captions</button>
+      </form>
+
+      {% if generated_captions %}
+      <div class="mt-6 space-y-3">
+        <h3 class="font-bold">Generated Captions:</h3>
+        {% for caption in generated_captions %}
+        <div class="card bg-base-200">
+          <div class="card-body p-4 flex flex-row justify-between items-start gap-3">
+            <p class="flex-1">{{ caption }}</p>
+            <button class="btn btn-sm btn-outline" 
+                    onclick="navigator.clipboard.writeText('{{ caption|replace("'", "\\'") }}'); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 2000)">
+              Copy
+            </button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <input type="radio" name="ai_tabs" role="tab" class="tab" aria-label="DM Responses" {% if tab == 'dm' %}checked="checked"{% endif %} />
+    <div role="tabpanel" class="tab-content bg-base-100 border-base-300 rounded-box p-6">
+      <h2 class="text-2xl font-bold mb-4">DM Response Generator</h2>
+      <form method="post" action="/scripts/dm-response" class="space-y-4">
+        <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+          <legend class="fieldset-legend">Fan Message</legend>
+          
+          <label class="label">Their Message</label>
+          <textarea name="fan_message" class="textarea textarea-bordered w-full" rows="3" placeholder="Hey beautiful! How's your day going?" required></textarea>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="label">Fan Tier</label>
+              <select name="fan_tier" class="select select-bordered w-full">
+                <option>subscriber</option>
+                <option>vip</option>
+                <option>free</option>
+              </select>
+            </div>
+            <div>
+              <label class="label">Tone</label>
+              <select name="tone" class="select select-bordered w-full">
+                <option>flirty</option>
+                <option>sweet</option>
+                <option>playful</option>
+                <option>spicy</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary btn-block">Generate Responses</button>
+      </form>
+
+      {% if dm_responses %}
+      <div class="mt-6 space-y-3">
+        <h3 class="font-bold">Response Options:</h3>
+        {% for response in dm_responses %}
+        <div class="card bg-base-200">
+          <div class="card-body p-4 flex flex-row justify-between items-start gap-3">
+            <p class="flex-1">{{ response }}</p>
+            <button class="btn btn-sm btn-outline" 
+                    onclick="navigator.clipboard.writeText('{{ response|replace("'", "\\'") }}'); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 2000)">
+              Copy
+            </button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <input type="radio" name="ai_tabs" role="tab" class="tab" aria-label="PPV Descriptions" {% if tab == 'ppv' %}checked="checked"{% endif %} />
+    <div role="tabpanel" class="tab-content bg-base-100 border-base-300 rounded-box p-6">
+      <h2 class="text-2xl font-bold mb-4">PPV Description Writer</h2>
+      <form method="post" action="/scripts/ppv-description" class="space-y-4">
+        <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+          <legend class="fieldset-legend">Content Details</legend>
+          
+          <label class="label">Content Type</label>
+          <select name="content_type" class="select select-bordered w-full">
+            <option>Photo set</option>
+            <option>Video</option>
+            <option>Voice message</option>
+            <option>Custom content</option>
+          </select>
+
+          <label class="label">Theme/Setting (Optional)</label>
+          <input type="text" name="theme" class="input input-bordered w-full" placeholder="e.g., lingerie, shower, bedroom..." />
+
+          <label class="label">Vibe</label>
+          <select name="vibe" class="select select-bordered w-full">
+            <option>teasing</option>
+            <option>mysterious</option>
+            <option>direct</option>
+            <option>romantic</option>
+          </select>
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary btn-block">Generate Description</button>
+      </form>
+
+      {% if ppv_description %}
+      <div class="mt-6">
+        <h3 class="font-bold mb-3">Generated Description:</h3>
+        <div class="card bg-base-200">
+          <div class="card-body p-4 flex flex-row justify-between items-start gap-3">
+            <p class="flex-1">{{ ppv_description }}</p>
+            <button class="btn btn-sm btn-outline" 
+                    onclick="navigator.clipboard.writeText('{{ ppv_description|replace("'", "\\'") }}'); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 2000)">
+              Copy
+            </button>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <input type="radio" name="ai_tabs" role="tab" class="tab" aria-label="Profile Bio" {% if tab == 'bio' %}checked="checked"{% endif %} />
+    <div role="tabpanel" class="tab-content bg-base-100 border-base-300 rounded-box p-6">
+      <h2 class="text-2xl font-bold mb-4">Profile Bio Generator</h2>
+      <form method="post" action="/scripts/bio" class="space-y-4">
+        <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+          <legend class="fieldset-legend">Your Brand</legend>
+          
+          <label class="label">Your Niche</label>
+          <input type="text" name="niche" class="input input-bordered w-full" placeholder="e.g., fitness, lifestyle, cosplay..." required />
+
+          <label class="label">Personality (Optional)</label>
+          <input type="text" name="personality" class="input input-bordered w-full" placeholder="e.g., bubbly, mysterious, confident..." />
+
+          <label class="label">What Makes You Unique? (Optional)</label>
+          <textarea name="selling_point" class="textarea textarea-bordered w-full" rows="2" placeholder="e.g., daily posts, custom content, genuine connection..."></textarea>
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary btn-block">Generate Bio</button>
+      </form>
+
+      {% if profile_bio %}
+      <div class="mt-6">
+        <h3 class="font-bold mb-3">Generated Bio:</h3>
+        <div class="card bg-base-200">
+          <div class="card-body p-4 flex flex-row justify-between items-start gap-3">
+            <p class="flex-1">{{ profile_bio }}</p>
+            <button class="btn btn-sm btn-outline" 
+                    onclick="navigator.clipboard.writeText('{{ profile_bio|replace("'", "\\'") }}'); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 2000)">
+              Copy
+            </button>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <input type="radio" name="ai_tabs" role="tab" class="tab" aria-label="Re-engage Fans" {% if tab == 'reengage' %}checked="checked"{% endif %} />
+    <div role="tabpanel" class="tab-content bg-base-100 border-base-300 rounded-box p-6">
+      <h2 class="text-2xl font-bold mb-4">Re-engagement Campaign</h2>
+      <form method="post" action="/scripts/reengage" class="space-y-4">
+        <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+          <legend class="fieldset-legend">Fan Details</legend>
+          
+          <label class="label">Days Since Last Active</label>
+          <input type="number" name="days_inactive" value="30" min="1" class="input input-bordered w-full" />
+
+          <label class="label">Fan Tier</label>
+          <select name="fan_tier" class="select select-bordered w-full">
+            <option>subscriber</option>
+            <option>vip</option>
+            <option>former subscriber</option>
+          </select>
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary btn-block">Generate Messages</button>
+      </form>
+
+      {% if reengage_messages %}
+      <div class="mt-6 space-y-3">
+        <h3 class="font-bold">Re-engagement Messages:</h3>
+        {% for message in reengage_messages %}
+        <div class="card bg-base-200">
+          <div class="card-body p-4 flex flex-row justify-between items-start gap-3">
+            <p class="flex-1">{{ message }}</p>
+            <button class="btn btn-sm btn-outline" 
+                    onclick="navigator.clipboard.writeText('{{ message|replace("'", "\\'") }}'); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 2000)">
+              Copy
+            </button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <input type="radio" name="ai_tabs" role="tab" class="tab" aria-label="Story Generator" {% if tab == 'story' %}checked="checked"{% endif %} />
+    <div role="tabpanel" class="tab-content bg-base-100 border-base-300 rounded-box p-6">
+      <h2 class="text-2xl font-bold mb-4">Story Generator</h2>
+      <form method="post" action="/scripts/story" class="space-y-4">
+        <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+          <legend class="fieldset-legend">Story Details</legend>
+          
+          <label class="label">People Involved</label>
+          <input type="text" name="people" class="input input-bordered w-full" placeholder='e.g., "Me and Jake" or "A couple" or "Me, him, and his friend"' />
+
+          <label class="label">Plot Type</label>
+          <select name="plot" class="select select-bordered w-full">
+            <option>Unexpected encounter</option>
+            <option>Weekend getaway</option>
+            <option>Late night surprise</option>
+            <option>Spontaneous adventure</option>
+            <option>Hotel room fun</option>
+            <option>Outdoor excitement</option>
+            <option>Unexpected visitor</option>
+            <option>Party hookup</option>
+            <option>Gym encounter</option>
+            <option>Beach day turns wild</option>
+          </select>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="label">Length (Paragraphs)</label>
+              <input type="number" name="length" value="3" min="1" max="10" class="input input-bordered w-full" />
+            </div>
+            <div>
+              <label class="label">Spice Level (0-10)</label>
+              <input type="range" name="spice_level" value="5" min="0" max="10" class="range range-primary" 
+                     oninput="this.nextElementSibling.innerText = this.value" />
+              <div class="text-center text-sm font-bold">5</div>
+            </div>
+          </div>
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary btn-block">Generate Story</button>
+      </form>
+
+      {% if generated_story %}
+      <div class="mt-6">
+        <h3 class="font-bold mb-3">Your Story:</h3>
+        <div class="card bg-base-200">
+          <div class="card-body">
+            <div class="prose max-w-none">
+              {{ generated_story|safe }}
+            </div>
+            <div class="card-actions justify-end mt-4">
+              <button class="btn btn-sm btn-outline" 
+                      onclick="navigator.clipboard.writeText(document.querySelector('.prose').innerText); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 2000)">
+                Copy
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <input type="radio" name="ai_tabs" role="tab" class="tab" aria-label="Show Planner" {% if tab == 'show' %}checked="checked"{% endif %} />
+    <div role="tabpanel" class="tab-content bg-base-100 border-base-300 rounded-box p-6">
+      <h2 class="text-2xl font-bold mb-4">Show/PPV Choreographer</h2>
+      <p class="text-sm opacity-70 mb-4">Stuck on what to do? Get a full flow with timing & transitions!</p>
+      
+      <form method="post" action="/scripts/show-planner" class="space-y-4">
+        <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+          <legend class="fieldset-legend">Show Details</legend>
+          
+          <label class="label">Content Type</label>
+          <select name="content_type" class="select select-bordered w-full">
+            <option>Live show</option>
+            <option>PPV video</option>
+            <option>Photo set shoot</option>
+            <option>Custom content</option>
+            <option>Solo session</option>
+            <option>Couples content</option>
+          </select>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="label">Duration (minutes)</label>
+              <input type="number" name="duration" value="15" min="5" max="60" class="input input-bordered w-full" />
+            </div>
+            <div>
+              <label class="label">OR Number of Activities</label>
+              <input type="number" name="activity_count" value="" placeholder="Leave blank if using duration" class="input input-bordered w-full" />
+            </div>
+          </div>
+
+          <label class="label">Your Resources (toys, outfits, props)</label>
+          <textarea id="resources_input" name="resources" class="textarea textarea-bordered w-full" rows="4" 
+                    placeholder="e.g., Red lace bodysuit, Toy 1, Toy 2, Silk robe, Handcuffs, Oil..."></textarea>
+          <div class="flex gap-2 mt-2">
+            <button type="button" class="btn btn-xs btn-outline" onclick="saveResources()">💾 Save Resources for Later</button>
+            <button type="button" class="btn btn-xs btn-outline" onclick="loadResources()">📂 Load Saved</button>
+            <button type="button" class="btn btn-xs btn-outline" onclick="clearResources()">🗑️ Clear Saved</button>
+          </div>
+
+          <label class="label">Vibe/Energy Level</label>
+          <select name="vibe" class="select select-bordered w-full">
+            <option>Slow & sensual</option>
+            <option>Playful & teasing</option>
+            <option>Intense & passionate</option>
+            <option>Fun & energetic</option>
+            <option>Mysterious & seductive</option>
+          </select>
+
+          <label class="label">Special Requests (Optional)</label>
+          <input type="text" name="special" class="input input-bordered w-full" placeholder="e.g., include shower scene, focus on close-ups..." />
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary btn-block">Generate Show Flow</button>
+      </form>
+
+      {% if show_plan %}
+      <div class="mt-6">
+        <h3 class="font-bold mb-3">Your Show Flow:</h3>
+        <div class="card bg-base-200">
+          <div class="card-body">
+            <div class="prose max-w-none">
+              {{ show_plan|safe }}
+            </div>
+            <div class="card-actions justify-end mt-4">
+              <button class="btn btn-sm btn-outline" 
+                      onclick="navigator.clipboard.writeText(document.querySelector('.prose').innerText); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 2000)">
+                Copy Flow
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <input type="radio" name="ai_tabs" role="tab" class="tab" aria-label="Content Ideas" {% if tab == 'ideas' %}checked="checked"{% endif %} />
+    <div role="tabpanel" class="tab-content bg-base-100 border-base-300 rounded-box p-6">
+      <h2 class="text-2xl font-bold mb-4">Content Ideas Generator</h2>
+      <form method="post" action="/scripts/ideas" class="space-y-4">
+        <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+          <legend class="fieldset-legend">Idea Parameters</legend>
+          
+          <label class="label">Your Niche</label>
+          <input type="text" name="niche" class="input input-bordered w-full" placeholder="e.g., fitness, lifestyle, gaming" value="content creator" />
+
+          <label class="label">What's Working Well? (Optional)</label>
+          <textarea name="performance" class="textarea textarea-bordered w-full" placeholder="e.g., Morning posts get +23% tips, BTS content performs well..."></textarea>
+
+          <label class="label">Number of Ideas</label>
+          <select name="count" class="select select-bordered w-full">
+            <option value="5" selected>5 ideas</option>
+            <option value="10">10 ideas</option>
+            <option value="15">15 ideas</option>
+          </select>
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary btn-block">Generate Ideas</button>
+      </form>
+
+      {% if generated_ideas %}
+      <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+        {% for idea in generated_ideas %}
+        <div class="card bg-base-200">
+          <div class="card-body">
+            <h3 class="card-title text-base">{{ idea.title }}</h3>
+            <p class="text-sm">{{ idea.description }}</p>
+            <div class="card-actions justify-end">
+              <button class="btn btn-xs btn-outline" 
+                      onclick="const text = '{{ idea.title }}\\n\\n{{ idea.description|replace("'", "\\'") }}'; navigator.clipboard.writeText(text); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 2000)">
+                Copy
+              </button>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+// Resource management using localStorage
+function saveResources() {
+  const resources = document.getElementById('resources_input').value;
+  if (resources.trim()) {
+    localStorage.setItem('creator_resources', resources);
+    alert('Resources saved! 💾');
+  }
+}
+
+function loadResources() {
+  const saved = localStorage.getItem('creator_resources');
+  if (saved) {
+    document.getElementById('resources_input').value = saved;
+    alert('Resources loaded! 📂');
+  } else {
+    alert('No saved resources found.');
+  }
+}
+
+function clearResources() {
+  if (confirm('Clear all saved resources?')) {
+    localStorage.removeItem('creator_resources');
+    document.getElementById('resources_input').value = '';
+    alert('Resources cleared! 🗑️');
+  }
+}
+
+// Auto-load saved resources on page load
+window.addEventListener('DOMContentLoaded', function() {
+  const resourceInput = document.getElementById('resources_input');
+  if (resourceInput && !resourceInput.value) {
+    const saved = localStorage.getItem('creator_resources');
+    if (saved) {
+      resourceInput.value = saved;
+    }
+  }
+});
+</script>
+{% endblock %}

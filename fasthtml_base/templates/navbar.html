@@ -1,0 +1,98 @@
+<nav class="navbar bg-base-100 border-b sticky top-0 z-40">
+    <div class="navbar-start">
+        <!-- Hamburger menu (always visible when logged in) -->
+        {% if user %}
+        <div class="dropdown dropdown-bottom">
+            <label tabindex="0" class="btn btn-ghost btn-square">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+            </label>
+            <ul tabindex="0" class="menu menu-sm dropdown-content mt-3 z-[1] p-2 shadow bg-base-100 rounded-box w-52">
+                <li class="menu-title">Navigation</li>
+                <li><a href="/dashboard" class="{% if request.path.startswith('/dashboard') %}active{% endif %}">Dashboard</a></li>
+                <li><a href="/analytics" class="{% if request.path.startswith('/analytics') %}active{% endif %}">Analytics</a></li>
+                <li><a href="/messages" class="{% if request.path.startswith('/messages') %}active{% endif %}">Messages</a></li>
+                <li><a href="/planner" class="{% if request.path.startswith('/planner') %}active{% endif %}">Planner</a></li>
+                <li><a href="/wardrobe" class="{% if request.path.startswith('/wardrobe') %}active{% endif %}">Wardrobe</a></li>
+                <li><a href="/scripts" class="{% if request.path.startswith('/scripts') %}active{% endif %}">AI Scripts</a></li>
+                <li><label for="chat-drawer" class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>AI Chat Assistant</label></li>
+                {% if user.is_admin %}
+                <li><a href="/admin" class="{% if request.path.startswith('/admin') %}active{% endif %}">Admin</a></li>
+                {% endif %}
+                <li class="menu-title">Settings</li>
+                <li><a href="/account">Account</a></li>
+                <li><a href="/billing">Billing</a></li>
+                <li>
+                    <details>
+                        <summary>Theme</summary>
+                        <ul class="p-2">
+                            <li><a onclick="saveTheme('light')">Light</a></li>
+                            <li><a onclick="saveTheme('dark')">Dark</a></li>
+                            <li><a onclick="saveTheme('cupcake')">Cupcake</a></li>
+                            <li><a onclick="saveTheme('retro')">Retro</a></li>
+                            <li><a onclick="saveTheme('cyberpunk')">Cyberpunk</a></li>
+                            <li><a onclick="saveTheme('valentine')">Valentine</a></li>
+                            <li><a onclick="saveTheme('aqua')">Aqua</a></li>
+                        </ul>
+                    </details>
+                </li>
+                <li class="menu-title">Data</li>
+                <li><a href="/export/all">Export All (ZIP)</a></li>
+                <li><a href="/export/backup">Backup (JSON)</a></li>
+                <li><a href="/webhooks">Webhooks</a></li>
+            </ul>
+        </div>
+        {% endif %}
+        <a href="/" class="btn btn-ghost text-xl">💰 CreatorOps</a>
+    </div>
+    
+    <!-- Desktop menu -->
+    <div class="navbar-center hidden lg:flex">
+        <ul class="menu menu-horizontal px-1">
+            <li><a href="/" class="{% if request.path == '/' %}active{% endif %}">Home</a></li>
+            {% if user %}
+            <li><a href="/dashboard" class="{% if request.path.startswith('/dashboard') %}active{% endif %}">Dashboard</a></li>
+            <li><a href="/analytics" class="{% if request.path.startswith('/analytics') %}active{% endif %}">Analytics</a></li>
+            <li><a href="/messages" class="{% if request.path.startswith('/messages') %}active{% endif %}">Messages</a></li>
+            <li><a href="/planner" class="{% if request.path.startswith('/planner') %}active{% endif %}">Planner</a></li>
+            <li><a href="/wardrobe" class="{% if request.path.startswith('/wardrobe') %}active{% endif %}">Wardrobe</a></li>
+            <li><a href="/scripts" class="{% if request.path.startswith('/scripts') %}active{% endif %}">AI Scripts</a></li>
+            {% if user.is_admin %}
+            <li><a href="/admin" class="{% if request.path.startswith('/admin') %}active{% endif %}">Admin</a></li>
+            {% endif %}
+            {% endif %}
+        </ul>
+    </div>
+    <div class="navbar-end gap-2">
+        {% if user %}
+        <label for="chat-drawer" class="btn btn-sm btn-primary">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+            </svg>
+            <span class="hidden sm:inline">AI Chat</span>
+        </label>
+        <span class="text-sm hidden sm:inline">{{ user.username }}</span>
+        <a href="/logout" class="btn btn-sm btn-outline">Logout</a>
+        {% else %}
+        <a href="/login" class="btn btn-sm btn-primary">Login</a>
+        <a href="/register" class="btn btn-sm btn-ghost">Register</a>
+        {% endif %}
+    </div>
+</nav>
+
+<script>
+// Save theme to localStorage
+function saveTheme(theme) {
+    localStorage.setItem('theme', theme);
+    document.documentElement.setAttribute('data-theme', theme);
+    // Close any open details
+    document.querySelectorAll('details[open]').forEach(d => d.removeAttribute('open'));
+}
+
+// Load saved theme on page load
+(function() {
+    const savedTheme = localStorage.getItem('theme') || 'light';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+})();
+</script>

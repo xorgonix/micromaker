@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+
+{% block title %}Content Planner - {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex justify-between items-center flex-wrap gap-2">
+    <div>
+      <h1 class="text-3xl font-bold">Content Planner</h1>
+      <p class="text-sm opacity-70 mt-1">Schedule and track your posts</p>
+    </div>
+    <div class="flex gap-2">
+      {% if calendar_connected %}
+      <a href="/calendar/sync" class="btn btn-sm btn-outline btn-success">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+        Sync to Calendar
+      </a>
+      <a href="/calendar/disconnect" class="btn btn-sm btn-ghost btn-xs" onclick="return confirm('Disconnect Google Calendar?')">Disconnect</a>
+      {% else %}
+      <a href="/calendar/connect" class="btn btn-sm btn-outline">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+        Connect Google Calendar
+      </a>
+      {% endif %}
+      <button class="btn btn-primary btn-sm" onclick="add_post_modal.showModal()">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+        </svg>
+        Add Post
+      </button>
+    </div>
+  </div>
+
+  <!-- Stats Cards -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div class="stat bg-base-100 rounded-box shadow">
+      <div class="stat-title">Total Posts</div>
+      <div class="stat-value text-primary">{{ stats.total_posts }}</div>
+      <div class="stat-desc">This month</div>
+    </div>
+    <div class="stat bg-base-100 rounded-box shadow">
+      <div class="stat-title">Posted</div>
+      <div class="stat-value text-success">{{ stats.posted_count }}</div>
+      <div class="stat-desc">{{ stats.scheduled_count }} scheduled</div>
+    </div>
+    <div class="stat bg-base-100 rounded-box shadow">
+      <div class="stat-title">Revenue Target</div>
+      <div class="stat-value text-secondary">${{ "%.0f"|format((stats.total_target or 0) / 100) }}</div>
+      <div class="stat-desc">{{ stats.ppv_count }} PPV posts</div>
+    </div>
+    <div class="stat bg-base-100 rounded-box shadow">
+      <div class="stat-title">Actual Revenue</div>
+      <div class="stat-value">${{ "%.0f"|format((stats.total_revenue or 0) / 100) }}</div>
+      <div class="stat-desc">From posted content</div>
+    </div>
+  </div>
+
+  <!-- Calendar Navigation -->
+  <div class="card bg-base-100 shadow">
+    <div class="card-body">
+      <div class="flex justify-between items-center mb-4">
+        <a href="/planner?year={{ prev_year }}&month={{ prev_month }}" class="btn btn-sm btn-ghost">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+          </svg>
+          Previous
+        </a>
+        <h2 class="text-2xl font-bold">{{ month_name }} {{ year }}</h2>
+        <a href="/planner?year={{ next_year }}&month={{ next_month }}" class="btn btn-sm btn-ghost">
+          Next
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+          </svg>
+        </a>
+      </div>
+
+      <!-- Calendar Grid -->
+      <div class="grid grid-cols-7 gap-2">
+        <!-- Day headers -->
+        {% for day in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] %}
+        <div class="text-center font-semibold p-2 text-sm">{{ day }}</div>
+        {% endfor %}
+
+        <!-- Calendar days -->
+        {% for week in calendar_weeks %}
+          {% for day in week %}
+            {% if day %}
+            <div class="border border-base-300 rounded-lg p-2 min-h-24 {% if day.is_today %}bg-primary/10 border-primary{% else %}bg-base-200{% endif %} hover:border-primary cursor-pointer transition-colors" onclick="openAddModal('{{ day.date }}')">
+              <div class="text-sm font-semibold mb-1">{{ day.day }}</div>
+              
+              {% if day.posts %}
+                <div class="space-y-1" onclick="event.stopPropagation()">
+                  {% for post in day.posts[:3] %}
+                  <a href="#" 
+                     onclick="event.preventDefault(); event.stopPropagation(); editPost{{ post.id }}()"
+                     class="block text-xs p-1 rounded truncate
+                            {% if post.post_type == 'ppv' %}bg-secondary text-secondary-content
+                            {% elif post.post_type == 'free' %}bg-primary text-primary-content
+                            {% elif post.post_type == 'story' %}bg-accent text-accent-content
+                            {% else %}bg-base-300{% endif %}">
+                    {{ post.title[:15] }}{% if post.title|length > 15 %}...{% endif %}
+                    {% if post.id in post_wardrobe_map %}
+                    <span class="ml-1">👗</span>
+                    {% endif %}
+                  </a>
+                  {% endfor %}
+                  {% if day.posts|length > 3 %}
+                  <div class="text-xs opacity-60 text-center">+{{ day.posts|length - 3 }} more</div>
+                  {% endif %}
+                </div>
+              {% endif %}
+            </div>
+            {% else %}
+            <div class="border border-transparent p-2 min-h-24"></div>
+            {% endif %}
+          {% endfor %}
+        {% endfor %}
+      </div>
+
+      <!-- Legend -->
+      <div class="flex gap-4 justify-center mt-4 flex-wrap">
+        <div class="badge badge-secondary">PPV</div>
+        <div class="badge badge-primary">Free</div>
+        <div class="badge badge-accent">Story</div>
+        <div class="badge">Reel</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Post Modal -->
+<dialog id="add_post_modal" class="modal">
+  <div class="modal-box max-w-2xl">
+    <h3 class="font-bold text-lg mb-4">Schedule New Post</h3>
+    <form method="post" action="/planner/create" class="space-y-4">
+      <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+        <legend class="fieldset-legend">Post Details</legend>
+        
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label">Post Date</label>
+            <input type="date" name="post_date" id="add_post_date" class="input input-bordered w-full" required value="{{ today }}">
+          </div>
+          <div>
+            <label class="label">Post Type</label>
+            <select name="post_type" class="select select-bordered w-full" required>
+              <option value="free">Free Post</option>
+              <option value="ppv">PPV</option>
+              <option value="story">Story</option>
+              <option value="reel">Reel</option>
+              <option value="message">Message Blast</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="label">Title</label>
+        <input type="text" name="title" class="input input-bordered w-full" placeholder="Post title" required>
+
+        <label class="label">Caption</label>
+        <textarea name="caption" class="textarea textarea-bordered w-full" rows="4" placeholder="Post caption..."></textarea>
+
+        <label class="label">Notes (Internal)</label>
+        <textarea name="notes" class="textarea textarea-bordered w-full" rows="2" placeholder="Private notes..."></textarea>
+
+        <label class="label">Outfits (Optional)</label>
+        <select name="wardrobe_ids" class="select select-bordered w-full" multiple size="3">
+          {% for item in wardrobe_items %}
+          <option value="{{ item.id }}">{{ item.name }} ({{ item.category }})</option>
+          {% endfor %}
+        </select>
+        <div class="text-xs opacity-60">Hold Ctrl/Cmd to select multiple</div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label">Revenue Target ($)</label>
+            <input type="number" name="revenue_target" class="input input-bordered w-full" placeholder="0" min="0" step="0.01">
+          </div>
+          <div>
+            <label class="label">Status</label>
+            <select name="status" class="select select-bordered w-full">
+              <option value="draft">Draft</option>
+              <option value="scheduled" selected>Scheduled</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="modal-action">
+        <button type="button" class="btn" onclick="add_post_modal.close()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Post</button>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop">
+    <button>close</button>
+  </form>
+</dialog>
+
+<!-- Edit Post Modals (generated per post) -->
+{% for date, posts in calendar_data.items() %}
+  {% for post in posts %}
+  <script>
+  function editPost{{ post.id }}() {
+    const form = `
+    <dialog id="edit_modal_{{ post.id }}" class="modal modal-open">
+      <div class="modal-box max-w-2xl">
+        <h3 class="font-bold text-lg mb-4">Edit Post: {{ post.title|replace("'", "\\'") }}</h3>
+        <form method="post" action="/planner/{{ post.id }}/update" class="space-y-4">
+          <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+            <legend class="fieldset-legend">Post Details</legend>
+            
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="label">Post Date</label>
+                <input type="date" name="post_date" class="input input-bordered w-full" value="{{ post.post_date }}">
+              </div>
+              <div>
+                <label class="label">Post Type</label>
+                <select name="post_type" class="select select-bordered w-full">
+                  <option value="free" {% if post.post_type == 'free' %}selected{% endif %}>Free Post</option>
+                  <option value="ppv" {% if post.post_type == 'ppv' %}selected{% endif %}>PPV</option>
+                  <option value="story" {% if post.post_type == 'story' %}selected{% endif %}>Story</option>
+                  <option value="reel" {% if post.post_type == 'reel' %}selected{% endif %}>Reel</option>
+                  <option value="message" {% if post.post_type == 'message' %}selected{% endif %}>Message Blast</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="label">Title</label>
+            <input type="text" name="title" class="input input-bordered w-full" value="{{ post.title|replace('"', '&quot;') }}">
+
+            <label class="label">Caption</label>
+            <textarea name="caption" class="textarea textarea-bordered w-full" rows="4">{{ post.caption or '' }}</textarea>
+
+            <label class="label">Notes</label>
+            <textarea name="notes" class="textarea textarea-bordered w-full" rows="2">{{ post.notes or '' }}</textarea>
+
+            <label class="label">Outfits</label>
+            <select name="wardrobe_ids" class="select select-bordered w-full" multiple size="3">
+              {% for item in wardrobe_items %}
+              <option value="{{ item.id }}">
+                {{ item.name }} ({{ item.category }})
+              </option>
+              {% endfor %}
+            </select>
+            <div class="text-xs opacity-60">Note: Re-select outfits when editing</div>
+
+            <div class="grid grid-cols-3 gap-4">
+              <div>
+                <label class="label">Target ($)</label>
+                <input type="number" name="revenue_target" class="input input-bordered w-full" value="{{ (post.revenue_target or 0) / 100 }}" step="0.01">
+              </div>
+              <div>
+                <label class="label">Actual ($)</label>
+                <input type="number" name="actual_revenue" class="input input-bordered w-full" value="{{ (post.actual_revenue or 0) / 100 }}" step="0.01">
+              </div>
+              <div>
+                <label class="label">Status</label>
+                <select name="status" class="select select-bordered w-full">
+                  <option value="draft" {% if post.status == 'draft' %}selected{% endif %}>Draft</option>
+                  <option value="scheduled" {% if post.status == 'scheduled' %}selected{% endif %}>Scheduled</option>
+                  <option value="posted" {% if post.status == 'posted' %}selected{% endif %}>Posted</option>
+                  <option value="cancelled" {% if post.status == 'cancelled' %}selected{% endif %}>Cancelled</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="modal-action">
+            <button type="button" class="btn btn-error" onclick="if(confirm('Delete this post?')) { window.location.href='/planner/{{ post.id }}/delete'; }">Delete</button>
+            <button type="button" class="btn" onclick="document.getElementById('edit_modal_{{ post.id }}').close()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+          </div>
+        </form>
+      </div>
+      <form method="dialog" class="modal-backdrop">
+        <button onclick="document.getElementById('edit_modal_{{ post.id }}').remove()">close</button>
+      </form>
+    </dialog>`;
+    document.body.insertAdjacentHTML('beforeend', form);
+  }
+  </script>
+  {% endfor %}
+{% endfor %}
+
+<script>
+function openAddModal(date) {
+  // Set the date in the form
+  document.getElementById('add_post_date').value = date;
+  // Open modal
+  add_post_modal.showModal();
+}
+</script>
+{% endblock %}

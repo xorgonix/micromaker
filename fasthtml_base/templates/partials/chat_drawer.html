@@ -1,0 +1,437 @@
+<!-- AI Chat Assistant Drawer - Include in base.html -->
+<div class="drawer drawer-end z-50">
+  <input id="chat-drawer" type="checkbox" class="drawer-toggle" />
+  <div class="drawer-side">
+    <label for="chat-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
+    <div class="menu bg-base-100 min-h-full w-96 p-4">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-2xl font-bold">AI Chat</h2>
+        <label for="chat-drawer" class="btn btn-sm btn-circle btn-ghost">✕</label>
+      </div>
+
+      <!-- Usage Display -->
+      <div class="alert alert-info text-xs mb-4" id="usage-display">
+        <span>Loading usage...</span>
+      </div>
+
+      <!-- Thread Selector -->
+      <div class="form-control mb-4">
+        <select id="thread-select" class="select select-bordered select-sm" onchange="loadThread(this.value)">
+          <option value="">New Chat</option>
+        </select>
+        <div class="flex gap-2 mt-2">
+          <button class="btn btn-xs btn-outline" onclick="showThreadManager()">Manage</button>
+          <button class="btn btn-xs btn-outline" onclick="showPromptLibrary()">Prompts</button>
+          <button class="btn btn-xs btn-outline" onclick="showSettings()">Settings</button>
+        </div>
+      </div>
+
+      <!-- Chat Messages -->
+      <div id="chat-messages" class="flex-1 overflow-y-auto space-y-3 mb-4 max-h-96 border border-base-300 rounded-lg p-3">
+        <div class="text-center text-sm opacity-60">Start a conversation...</div>
+      </div>
+
+      <!-- Input -->
+      <form id="chat-form" class="flex gap-2">
+        <input type="text" 
+               id="chat-input" 
+               class="input input-bordered input-sm flex-1" 
+               placeholder="Ask anything..." 
+               autocomplete="off" />
+        <button type="submit" class="btn btn-primary btn-sm no-loading" id="chat-submit">
+          <span id="send-text">Send</span>
+          <span id="send-loading" class="loading loading-spinner loading-xs hidden"></span>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentThreadId = null;
+let drawerInitialized = false;
+
+// Load usage on open
+document.addEventListener('DOMContentLoaded', function() {
+  const drawer = document.getElementById('chat-drawer');
+  if (drawer) {
+    drawer.addEventListener('change', function(e) {
+      if (e.target.checked && !drawerInitialized) {
+        drawerInitialized = true;
+        loadUsage();
+        loadThreads();
+      }
+    });
+  }
+});
+
+async function loadUsage() {
+  try {
+    const res = await fetch('/chat/usage', {
+      credentials: 'same-origin'
+    });
+    console.log('Usage response status:', res.status);
+    const text = await res.text();
+    console.log('Usage response text:', text);
+    if (!res.ok) {
+      throw new Error('Failed to load usage: ' + text);
+    }
+    const data = JSON.parse(text);
+    document.getElementById('usage-display').innerHTML = 
+      `<span>${data.used}/${data.limit} chats used (${data.plan})</span>`;
+  } catch (error) {
+    console.error('Error loading usage:', error);
+    document.getElementById('usage-display').innerHTML = 
+      `<span class="text-error">Error loading usage</span>`;
+  }
+}
+
+async function loadThreads() {
+  try {
+    const res = await fetch('/chat/threads', {
+      credentials: 'same-origin'
+    });
+    console.log('Threads response status:', res.status);
+    const text = await res.text();
+    console.log('Threads response text:', text.substring(0, 200));
+    if (!res.ok) {
+      throw new Error('Failed to load threads: ' + text.substring(0, 100));
+    }
+    const threads = JSON.parse(text);
+    
+    const select = document.getElementById('thread-select');
+    select.innerHTML = '<option value="">New Chat</option>';
+    
+    threads.forEach(thread => {
+      const opt = document.createElement('option');
+      opt.value = thread.id;
+      opt.textContent = thread.title;
+      select.appendChild(opt);
+    });
+  } catch (error) {
+    console.error('Error loading threads:', error);
+  }
+}
+
+async function loadThread(threadId) {
+  if (!threadId) {
+    currentThreadId = null;
+    document.getElementById('chat-messages').innerHTML = 
+      '<div class="text-center text-sm opacity-60">Start a conversation...</div>';
+    return;
+  }
+  
+  currentThreadId = threadId;
+  const res = await fetch(`/chat/thread/${threadId}/messages`, {
+    credentials: 'same-origin'
+  });
+  const messages = await res.json();
+  
+  const container = document.getElementById('chat-messages');
+  container.innerHTML = '';
+  
+  messages.forEach(msg => {
+    if (msg.role === 'user' || msg.role === 'assistant') {
+      const div = document.createElement('div');
+      div.className = `chat ${msg.role === 'user' ? 'chat-end' : 'chat-start'}`;
+      div.innerHTML = `
+        <div class="chat-bubble ${msg.role === 'user' ? 'chat-bubble-primary' : ''} text-sm">
+          ${msg.content}
+        </div>`;
+      container.appendChild(div);
+    }
+  });
+  
+  container.scrollTop = container.scrollHeight;
+}
+
+document.getElementById('chat-form').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  
+  const input = document.getElementById('chat-input');
+  const submitBtn = document.getElementById('chat-submit');
+  const sendText = document.getElementById('send-text');
+  const sendLoading = document.getElementById('send-loading');
+  const message = input.value.trim();
+  
+  if (!message) return;
+  
+  // Show loading
+  sendText.classList.add('hidden');
+  sendLoading.classList.remove('hidden');
+  submitBtn.disabled = true;
+  input.disabled = true;
+  
+  try {
+    input.value = '';
+    
+    // Create new thread if needed
+    if (!currentThreadId) {
+      console.log('Creating new thread...');
+      const title = message.substring(0, 50);
+      const createRes = await fetch('/chat/thread/create', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({title})
+      });
+      
+      if (!createRes.ok) {
+        const errorText = await createRes.text();
+        console.error('Thread creation failed:', errorText);
+        throw new Error('Failed to create thread');
+      }
+      
+      const createData = await createRes.json();
+      console.log('Thread created:', createData.thread_id);
+      currentThreadId = createData.thread_id;
+      loadThreads();
+    }
+    
+    // Send message
+    console.log('Sending message to thread:', currentThreadId);
+    const sendRes = await fetch(`/chat/thread/${currentThreadId}/send`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message})
+    });
+    
+    console.log('Response status:', sendRes.status);
+    
+    if (!sendRes.ok) {
+      const errorText = await sendRes.text();
+      console.error('Send failed:', errorText);
+      throw new Error('Failed to send message');
+    }
+    
+    const sendData = await sendRes.json();
+    console.log('Response received');
+    
+    if (sendData.error) {
+      alert(sendData.error);
+      return;
+    }
+    
+    // Reload messages
+    await loadThread(currentThreadId);
+    await loadUsage();
+    
+  } catch (error) {
+    console.error('Chat error details:', error);
+    alert('Error sending message. Check console for details.');
+  } finally {
+    // Hide loading
+    sendText.classList.remove('hidden');
+    sendLoading.classList.add('hidden');
+    submitBtn.disabled = false;
+    input.disabled = false;
+    input.focus();
+  }
+});
+
+async function showThreadManager() {
+  const res = await fetch('/chat/threads', {credentials: 'same-origin'});
+  const threads = await res.json();
+  
+  let html = '<div class="space-y-2">';
+  threads.forEach(thread => {
+    html += `
+      <div class="flex justify-between items-center p-2 bg-base-200 rounded">
+        <div class="flex-1">
+          <div class="font-semibold">${thread.title}</div>
+          <div class="text-xs opacity-60">${thread.message_count} messages</div>
+        </div>
+        <button onclick="deleteThread(${thread.id})" class="btn btn-xs btn-error btn-outline">Delete</button>
+      </div>`;
+  });
+  html += '</div>';
+  
+  document.getElementById('modal-content').innerHTML = html;
+  document.getElementById('modal-title').innerText = 'Manage Threads';
+  document.getElementById('chat-modal').showModal();
+}
+
+async function showPromptLibrary() {
+  const res = await fetch('/chat/prompts', {credentials: 'same-origin'});
+  const prompts = await res.json();
+  
+  let html = `
+    <button onclick="showSavePrompt()" class="btn btn-sm btn-primary mb-4">+ Save Current Message as Prompt</button>
+    <div class="space-y-2">`;
+  
+  if (prompts.length === 0) {
+    html += '<div class="text-center text-sm opacity-60">No saved prompts yet</div>';
+  }
+  
+  prompts.forEach(prompt => {
+    html += `
+      <div class="collapse collapse-arrow bg-base-200">
+        <input type="checkbox" /> 
+        <div class="collapse-title font-semibold">
+          ${prompt.name} ${prompt.category ? `<span class="badge badge-sm">${prompt.category}</span>` : ''}
+        </div>
+        <div class="collapse-content"> 
+          <p class="text-sm mb-2">${prompt.prompt_text}</p>
+          <div class="flex gap-2">
+            <button onclick="usePrompt(${prompt.id}, '${prompt.prompt_text.replace(/'/g, "\\'")}' )" class="btn btn-xs btn-primary">Use</button>
+            <button onclick="deletePrompt(${prompt.id})" class="btn btn-xs btn-error btn-outline">Delete</button>
+          </div>
+        </div>
+      </div>`;
+  });
+  
+  html += '</div>';
+  
+  document.getElementById('modal-content').innerHTML = html;
+  document.getElementById('modal-title').innerText = 'Prompt Library';
+  document.getElementById('chat-modal').showModal();
+}
+
+async function showSettings() {
+  const thread = currentThreadId ? await fetch(`/chat/thread/${currentThreadId}`, {credentials: 'same-origin'}).then(r => r.json()) : null;
+  
+  let html = `
+    <div class="space-y-4">
+      <div>
+        <label class="label">AI Model</label>
+        <select id="model-select" class="select select-bordered w-full select-sm">
+          ${AVAILABLE_MODELS.map(m => `<option value="${m}" ${thread && thread.model_name === m ? 'selected' : ''}>${m}</option>`).join('')}
+        </select>
+      </div>
+      
+      <div>
+        <label class="label">System Prompt (Optional)</label>
+        <textarea id="system-prompt" class="textarea textarea-bordered w-full text-sm" rows="4" 
+                  placeholder="e.g., You are a helpful business advisor for content creators...">${thread ? thread.system_prompt || '' : ''}</textarea>
+        <div class="text-xs opacity-60 mt-1">Sets the AI's personality and context</div>
+      </div>
+      
+      <button onclick="saveSettings()" class="btn btn-primary btn-sm btn-block">Save Settings</button>
+    </div>`;
+  
+  document.getElementById('modal-content').innerHTML = html;
+  document.getElementById('modal-title').innerText = 'Chat Settings';
+  document.getElementById('chat-modal').showModal();
+}
+
+async function saveSettings() {
+  const model = document.getElementById('model-select').value;
+  const systemPrompt = document.getElementById('system-prompt').value;
+  
+  if (currentThreadId) {
+    await fetch(`/chat/thread/${currentThreadId}/settings`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({model, system_prompt: systemPrompt})
+    });
+  }
+  
+  document.getElementById('chat-modal').close();
+  alert('Settings saved! ⚙️');
+}
+
+function showSavePrompt() {
+  const lastMsg = document.getElementById('chat-input').value || 
+                  Array.from(document.querySelectorAll('.chat-end .chat-bubble')).slice(-1)[0]?.innerText || '';
+  
+  let html = `
+    <div class="space-y-3">
+      <div>
+        <label class="label">Prompt Name</label>
+        <input type="text" id="prompt-name" class="input input-bordered w-full input-sm" placeholder="e.g., Content Ideas Brainstorm" required />
+      </div>
+      <div>
+        <label class="label">Category (Optional)</label>
+        <select id="prompt-category" class="select select-bordered w-full select-sm">
+          <option value="">Uncategorized</option>
+          <option value="business">Business</option>
+          <option value="content">Content Ideas</option>
+          <option value="marketing">Marketing</option>
+          <option value="personal">Personal</option>
+        </select>
+      </div>
+      <div>
+        <label class="label">Prompt Text</label>
+        <textarea id="prompt-text" class="textarea textarea-bordered w-full text-sm" rows="4" required>${lastMsg}</textarea>
+      </div>
+      <button onclick="savePromptToLibrary()" class="btn btn-primary btn-sm btn-block">Save Prompt</button>
+    </div>`;
+  
+  document.getElementById('modal-content').innerHTML = html;
+  document.getElementById('modal-title').innerText = 'Save Prompt';
+  document.getElementById('chat-modal').showModal();
+}
+
+async function savePromptToLibrary() {
+  const name = document.getElementById('prompt-name').value.trim();
+  const text = document.getElementById('prompt-text').value.trim();
+  const category = document.getElementById('prompt-category').value;
+  
+  if (!name || !text) {
+    alert('Name and text required!');
+    return;
+  }
+  
+  await fetch('/chat/prompts/save', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({name, prompt_text: text, category})
+  });
+  
+  document.getElementById('chat-modal').close();
+  alert('Prompt saved! 💾');
+}
+
+function usePrompt(id, text) {
+  document.getElementById('chat-input').value = text;
+  document.getElementById('chat-modal').close();
+}
+
+async function deletePrompt(id) {
+  if (!confirm('Delete this prompt?')) return;
+  
+  await fetch(`/chat/prompts/${id}/delete`, {
+    method: 'POST',
+    credentials: 'same-origin'
+  });
+  showPromptLibrary();
+}
+
+async function deleteThread(id) {
+  if (!confirm('Delete this chat thread?')) return;
+  
+  await fetch(`/chat/thread/${id}/delete`, {
+    method: 'POST',
+    credentials: 'same-origin'
+  });
+  if (currentThreadId === id) {
+    currentThreadId = null;
+    document.getElementById('thread-select').value = '';
+    loadThread(null);
+  }
+  showThreadManager();
+  loadThreads();
+}
+
+// Make models available globally
+const AVAILABLE_MODELS = ['nfw-monica-8b-64k', 'llama3.2', 'mistral', 'codellama'];
+</script>
+
+<!-- Modal for Settings/Prompts/Manager -->
+<dialog id="chat-modal" class="modal">
+  <div class="modal-box">
+    <h3 id="modal-title" class="font-bold text-lg mb-4">Modal</h3>
+    <div id="modal-content"></div>
+    <div class="modal-action">
+      <form method="dialog">
+        <button class="btn btn-sm">Close</button>
+      </form>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop">
+    <button>close</button>
+  </form>
+</dialog>

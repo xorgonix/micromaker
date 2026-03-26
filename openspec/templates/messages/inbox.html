@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+
+{% block title %}Messages - {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="flex h-[calc(100vh-8rem)] gap-4">
+  <!-- Left Panel: Thread List -->
+  <aside class="w-80 bg-base-100 rounded-box shadow flex flex-col">
+    <div class="p-4 border-b space-y-2">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold">Inbox</h2>
+        <button class="btn btn-sm btn-primary" onclick="new_fan_modal.showModal()">New</button>
+      </div>
+      
+      <!-- Search Bar -->
+      <input type="text" 
+             name="search"
+             placeholder="Search fans..." 
+             class="input input-bordered input-sm w-full"
+             hx-get="/messages/search"
+             hx-trigger="keyup changed delay:300ms"
+             hx-target="#threads-list"
+             hx-include="[name='tier_filter']"
+             value="{{ search_query or '' }}">
+      
+      <!-- Tier Filter -->
+      <div role="tablist" class="tabs tabs-boxed tabs-xs">
+        <a role="tab" 
+           class="tab {% if not tier_filter %}tab-active{% endif %}"
+           href="/messages">All</a>
+        <a role="tab" 
+           class="tab {% if tier_filter == 'vip' %}tab-active{% endif %}"
+           href="/messages?tier=vip">VIP</a>
+        <a role="tab" 
+           class="tab {% if tier_filter == 'subscriber' %}tab-active{% endif %}"
+           href="/messages?tier=subscriber">Subs</a>
+        <a role="tab" 
+           class="tab {% if tier_filter == 'free' %}tab-active{% endif %}"
+           href="/messages?tier=free">Free</a>
+      </div>
+      <input type="hidden" name="tier_filter" value="{{ tier_filter or '' }}">
+    </div>
+
+    <div id="threads-list" class="flex-1 overflow-y-auto divide-y">
+      {% include 'messages/partials/threads_list.html' %}
+    </div>
+  </aside>
+
+  <!-- Right Panel: Conversation -->
+  <div class="flex-1 bg-base-100 rounded-box shadow flex flex-col">
+    {% if active_thread %}
+      <!-- Header -->
+      <header class="p-4 border-b flex justify-between items-center">
+        <div>
+          <h3 class="font-semibold text-lg">{{ active_thread.display_name or active_thread.username }}</h3>
+          <div class="text-xs opacity-60">
+            <span class="badge badge-xs badge-ghost">{{ active_thread.tier }}</span>
+            Total spend: {{ format_cents(active_thread.total_spend) }}
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-sm btn-ghost" onclick="templates_modal.showModal()">
+            Templates
+          </button>
+        </div>
+      </header>
+
+      <!-- Messages -->
+      <div id="messages-container" class="flex-1 overflow-y-auto p-4 space-y-3">
+        {% for m in messages %}
+        <div class="chat {% if m.from_creator %}chat-end{% else %}chat-start{% endif %}">
+          <div class="chat-bubble {% if m.from_creator %}chat-bubble-primary{% else %}chat-bubble-secondary{% endif %}">
+            {{ m.text }}
+          </div>
+          <div class="chat-footer text-xs opacity-50">
+            {{ m.sent_at[11:16] if m.sent_at else '' }}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Compose -->
+      <form method="post" 
+            action="/messages/send" 
+            hx-post="/messages/send"
+            hx-target="#messages-container"
+            hx-swap="beforeend"
+            hx-on::after-request="document.getElementById('message_text').value=''"
+            class="p-4 border-t flex gap-2">
+        <input type="hidden" name="thread_id" value="{{ active_thread.thread_id }}">
+        <input type="text" 
+               id="message_text"
+               name="text" 
+               placeholder="Type a message..." 
+               class="input input-bordered flex-1" 
+               required>
+        <button type="submit" class="btn btn-primary">Send</button>
+      </form>
+    {% else %}
+      <div class="flex-1 flex items-center justify-center opacity-60">
+        <div class="text-center">
+          <p class="text-lg">Select a conversation</p>
+          <p class="text-sm mt-2">Choose a thread from the left to view messages</p>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- New Fan Modal -->
+<dialog id="new_fan_modal" class="modal">
+  <div class="modal-box">
+    <h3 class="font-bold text-lg mb-2">New Conversation</h3>
+    <p class="text-sm opacity-70 mb-4">Start a conversation with a fan</p>
+    
+    <form method="post" action="/messages/new">
+      <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+        <legend class="fieldset-legend">Fan Details</legend>
+        
+        <label class="label">Fan Username</label>
+        <input type="text" name="username" placeholder="@username" class="input input-bordered w-full" required />
+
+        <label class="label">Platform</label>
+        <select name="platform" class="select select-bordered w-full">
+          <option value="onlyfans">OnlyFans</option>
+          <option value="patreon">Patreon</option>
+          <option value="other">Other</option>
+        </select>
+
+        <label class="label">First Message (Optional)</label>
+        <textarea name="initial_message" class="textarea textarea-bordered w-full" placeholder="Hi there!"></textarea>
+      </fieldset>
+
+      <div class="modal-action">
+        <button type="submit" class="btn btn-primary">Start Conversation</button>
+        <button type="button" class="btn" onclick="new_fan_modal.close()">Cancel</button>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop">
+    <button>close</button>
+  </form>
+</dialog>
+
+<!-- Templates Modal -->
+<dialog id="templates_modal" class="modal">
+  <div class="modal-box max-w-2xl">
+    <h3 class="font-bold text-lg">Message Templates</h3>
+    
+    <div class="py-4 space-y-4">
+      {% if templates %}
+        {% for tpl in templates %}
+        <div class="card bg-base-200">
+          <div class="card-body p-4">
+            <div class="flex justify-between items-start gap-3">
+              <div class="flex-1">
+                <h4 class="font-semibold">{{ tpl.name }}</h4>
+                {% if tpl.category %}
+                <span class="badge badge-xs">{{ tpl.category }}</span>
+                {% endif %}
+                <p class="text-sm mt-2 opacity-80">{{ tpl.body }}</p>
+                {% if active_thread %}
+                <div class="mt-2 p-2 bg-base-300 rounded text-xs">
+                  <strong>Preview:</strong> {{ tpl.body.replace('{{fan_name}}', active_thread.display_name or active_thread.username).replace('{{creator_name}}', user.username) }}
+                </div>
+                {% endif %}
+              </div>
+              <form method="post" action="/messages/template/use" style="display:inline;">
+                <input type="hidden" name="template_id" value="{{ tpl.id }}">
+                {% if active_thread %}
+                <input type="hidden" name="thread_id" value="{{ active_thread.thread_id }}">
+                <button type="submit" class="btn btn-sm btn-primary">
+                  Send
+                </button>
+                {% else %}
+                <button type="button" class="btn btn-sm btn-disabled" title="Select a conversation first">
+                  Send
+                </button>
+                {% endif %}
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="alert">
+          <span>No templates yet. <a href="/messages/templates" class="link">Create one</a>.</span>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="modal-action">
+      <a href="/messages/templates" class="btn btn-ghost">Manage Templates</a>
+      <button type="button" class="btn" onclick="templates_modal.close()">Close</button>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop">
+    <button>close</button>
+  </form>
+</dialog>
+{% endblock %}

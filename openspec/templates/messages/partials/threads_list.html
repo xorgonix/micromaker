@@ -1,0 +1,28 @@
+{% if threads %}
+  {% for t in threads %}
+  <a href="/messages/thread/{{ t.thread_id }}" 
+     class="block p-4 hover:bg-base-200 {% if active_thread and active_thread.thread_id == t.thread_id %}bg-primary/10{% endif %}">
+    <div class="flex justify-between items-start">
+      <div>
+        <div class="font-semibold">{{ t.display_name or t.username }}</div>
+        <div class="text-xs opacity-60">@{{ t.username }}</div>
+      </div>
+      {% if t.unread_count > 0 %}
+      <span class="badge badge-error badge-sm">{{ t.unread_count }}</span>
+      {% endif %}
+    </div>
+    <div class="text-sm opacity-70 truncate mt-1">{{ t.last_msg_text or "No messages yet" }}</div>
+    <div class="flex justify-between items-center mt-2">
+      <span class="badge badge-ghost badge-xs">{{ t.tier }}</span>
+      <span class="text-xs opacity-60">{{ format_cents(t.total_spend) }}</span>
+    </div>
+  </a>
+  {% endfor %}
+{% else %}
+  <div class="p-4 text-center opacity-60">
+    <p>No conversations found</p>
+    {% if search_query %}
+    <p class="text-xs mt-2">Try a different search</p>
+    {% endif %}
+  </div>
+{% endif %}

@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Message Templates - {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex justify-between items-center">
+    <h1 class="text-3xl font-bold">Message Templates</h1>
+    <button class="btn btn-primary" onclick="new_template_modal.showModal()">New Template</button>
+  </div>
+
+  {% if messages %}
+  <div class="alert alert-success">
+    <span>{{ messages[0] }}</span>
+  </div>
+  {% endif %}
+
+  {% if templates %}
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    {% for tpl in templates %}
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <div class="flex justify-between items-start">
+          <div>
+            <h3 class="card-title text-base">{{ tpl.name }}</h3>
+            {% if tpl.category %}
+            <span class="badge badge-sm">{{ tpl.category }}</span>
+            {% endif %}
+          </div>
+          <div class="dropdown dropdown-end">
+            <label tabindex="0" class="btn btn-ghost btn-xs">⋯</label>
+            <ul tabindex="0" class="dropdown-content menu p-2 shadow bg-base-200 rounded-box w-52">
+              <li><button type="button" onclick="edit_modal_{{ tpl.id }}.showModal()">Edit</button></li>
+              <li>
+                <form method="post" action="/messages/templates/{{ tpl.id }}/delete" onsubmit="return confirm('Delete this template?')">
+                  <button type="submit" class="text-error w-full text-left">Delete</button>
+                </form>
+              </li>
+            </ul>
+          </div>
+        </div>
+        <p class="text-sm mt-2">{{ tpl.body }}</p>
+        <div class="text-xs opacity-60 mt-2">
+          Used {{ tpl.use_count }} times
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="alert">
+    <span>No templates yet. Create your first template to get started!</span>
+  </div>
+  {% endif %}
+</div>
+
+<!-- New Template Modal -->
+<dialog id="new_template_modal" class="modal">
+  <div class="modal-box">
+    <h3 class="font-bold text-lg mb-4">New Message Template</h3>
+    
+    <form method="post" action="/messages/templates/create">
+      <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+        <legend class="fieldset-legend">Template Details</legend>
+        
+        <label class="label">Template Name</label>
+        <input type="text" name="name" class="input input-bordered w-full" placeholder="e.g., Thank You" required />
+
+        <label class="label">Category</label>
+        <input type="text" name="category" class="input input-bordered w-full" placeholder="e.g., Greeting, Upsell" />
+
+        <label class="label">Message Body</label>
+        <textarea name="body" class="textarea textarea-bordered w-full h-32" placeholder="Hi {{fan_name}}! Thanks for..." required></textarea>
+        <div class="text-xs opacity-70 mt-1">
+          Available variables: {% raw %}{{fan_name}}{% endraw %}, {% raw %}{{creator_name}}{% endraw %}
+        </div>
+      </fieldset>
+
+      <div class="modal-action">
+        <button type="submit" class="btn btn-primary">Create</button>
+        <button type="button" class="btn" onclick="new_template_modal.close()">Cancel</button>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop">
+    <button>close</button>
+  </form>
+</dialog>
+
+<!-- Edit Template Modals (one per template) -->
+{% for tpl in templates %}
+<dialog id="edit_modal_{{ tpl.id }}" class="modal">
+  <div class="modal-box">
+    <h3 class="font-bold text-lg mb-4">Edit Template</h3>
+    
+    <form method="post" action="/messages/templates/{{ tpl.id }}/edit">
+      <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+        <legend class="fieldset-legend">Template Details</legend>
+        
+        <label class="label">Template Name</label>
+        <input type="text" name="name" value="{{ tpl.name }}" class="input input-bordered w-full" required />
+
+        <label class="label">Category</label>
+        <input type="text" name="category" value="{{ tpl.category or '' }}" class="input input-bordered w-full" />
+
+        <label class="label">Message Body</label>
+        <textarea name="body" class="textarea textarea-bordered w-full h-32" required>{{ tpl.body }}</textarea>
+        <div class="text-xs opacity-70 mt-1">
+          Available variables: {% raw %}{{fan_name}}{% endraw %}, {% raw %}{{creator_name}}{% endraw %}
+        </div>
+      </fieldset>
+
+      <div class="modal-action">
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+        <button type="button" class="btn" onclick="edit_modal_{{ tpl.id }}.close()">Cancel</button>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop">
+    <button>close</button>
+  </form>
+</dialog>
+{% endfor %}
+{% endblock %}

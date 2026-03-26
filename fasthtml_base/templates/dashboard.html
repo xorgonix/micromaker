@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex flex-wrap justify-between items-center gap-4">
+    <div>
+      <h1 class="text-3xl font-bold">Welcome back, {{ user.username }}!</h1>
+      <p class="text-sm opacity-70 mt-1">Here's your creator dashboard overview</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="text-xs font-semibold opacity-70">Period:</span>
+      <div role="tablist" class="tabs tabs-boxed tabs-xs">
+        <a role="tab" class="tab {% if selected_days == 7 %}tab-active{% endif %}" href="/dashboard?days=7">7d</a>
+        <a role="tab" class="tab {% if selected_days == 30 %}tab-active{% endif %}" href="/dashboard?days=30">30d</a>
+        <a role="tab" class="tab {% if selected_days == 90 %}tab-active{% endif %}" href="/dashboard?days=90">90d</a>
+      </div>
+    </div>
+  </div>
+
+  {% if messages %}
+  <div class="alert alert-success">
+    <span>{{ messages|join(', ') }}</span>
+  </div>
+  {% endif %}
+
+  <!-- Revenue KPIs -->
+  <div>
+    <h2 class="text-xl font-semibold mb-3">Revenue (Last {{ selected_days }} Days)</h2>
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Total Revenue</div>
+        <div class="stat-value text-primary">${{ "%.0f"|format(analytics.total_revenue / 100) }}</div>
+        <div class="stat-desc {% if analytics.revenue_delta_pct >= 0 %}text-success{% else %}text-error{% endif %}">
+          {{ analytics.revenue_delta_pct }}% vs previous
+        </div>
+      </div>
+
+      <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Subscriptions</div>
+        <div class="stat-value">${{ "%.0f"|format(analytics.subs_revenue / 100) }}</div>
+        <div class="stat-desc">{{ analytics.current_subs }} active</div>
+      </div>
+
+      <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Tips</div>
+        <div class="stat-value">${{ "%.0f"|format(analytics.tips_revenue / 100) }}</div>
+        <div class="stat-desc">{{ "%.0f"|format((analytics.tips_revenue / analytics.total_revenue * 100) if analytics.total_revenue > 0 else 0) }}% of total</div>
+      </div>
+
+      <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">PPV Revenue</div>
+        <div class="stat-value">${{ "%.0f"|format(analytics.ppv_revenue / 100) }}</div>
+        <div class="stat-desc">{{ "%.0f"|format((analytics.ppv_revenue / analytics.total_revenue * 100) if analytics.total_revenue > 0 else 0) }}% of total</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Activity Overview -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <!-- Messages -->
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <h3 class="card-title text-base">Messages</h3>
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-3xl font-bold">{{ message_stats.total_threads }}</div>
+            <div class="text-xs opacity-70">Active conversations</div>
+          </div>
+          {% if message_stats.unread_count > 0 %}
+          <div class="badge badge-error badge-lg">{{ message_stats.unread_count }} new</div>
+          {% else %}
+          <div class="badge badge-ghost">All caught up</div>
+          {% endif %}
+        </div>
+        <div class="card-actions justify-end mt-2">
+          <a href="/messages" class="btn btn-sm btn-primary">Open Inbox</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Analytics -->
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <h3 class="card-title text-base">Analytics</h3>
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-3xl font-bold">{{ analytics.days_with_data }}</div>
+            <div class="text-xs opacity-70">Days tracked</div>
+          </div>
+          <div class="text-xs opacity-60">
+            {% if analytics.last_update != 'N/A' %}
+            Last: {{ analytics.last_update }}
+            {% else %}
+            No data yet
+            {% endif %}
+          </div>
+        </div>
+        <div class="card-actions justify-end mt-2">
+          <a href="/analytics" class="btn btn-sm btn-primary">View Details</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <h3 class="card-title text-base">Quick Actions</h3>
+        <div class="space-y-2">
+          <button class="btn btn-sm btn-outline btn-block" onclick="upload_csv_modal.showModal()">
+            Upload CSV
+          </button>
+          <a href="/messages/templates" class="btn btn-sm btn-outline btn-block">
+            Manage Templates
+          </a>
+          <a href="/account" class="btn btn-sm btn-ghost btn-block">
+            Account Settings
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Activity -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <!-- Recent Earnings -->
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <h3 class="card-title">Recent Earnings</h3>
+        {% if recent_earnings %}
+        <div class="overflow-x-auto">
+          <table class="table table-sm">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Total</th>
+                <th>Subs</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for e in recent_earnings[:5] %}
+              <tr>
+                <td>{{ e.date }}</td>
+                <td class="font-semibold">${{ "%.0f"|format(e.total / 100) }}</td>
+                <td>
+                  {{ e.total_subs }}
+                  {% if e.new_subs > 0 %}
+                  <span class="text-success text-xs">(+{{ e.new_subs }})</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="card-actions justify-end">
+          <a href="/analytics" class="link link-primary text-sm">View all →</a>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+          <span>No earnings data. <a href="/analytics" class="link">Upload CSV</a> to get started.</span>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Upcoming Posts -->
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <h3 class="card-title">Upcoming Posts (7 days)</h3>
+        {% if upcoming_posts %}
+        <div class="space-y-2">
+          {% for post in upcoming_posts %}
+          <a href="/planner" class="flex items-center justify-between p-2 hover:bg-base-200 rounded">
+            <div class="flex-1">
+              <div class="font-semibold text-sm">{{ post.title }}</div>
+              <div class="text-xs opacity-60">{{ post.post_date }} • {{ post.post_type }}</div>
+            </div>
+            <div class="badge badge-sm">{{ post.status }}</div>
+          </a>
+          {% endfor %}
+        </div>
+        <div class="card-actions justify-end mt-2">
+          <a href="/planner" class="link link-primary text-sm">View calendar →</a>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+          <span>No posts scheduled. <a href="/planner" class="link">Plan content</a>!</span>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Top Wardrobe -->
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <h3 class="card-title">Top Outfits</h3>
+        {% if top_outfits %}
+        <div class="space-y-2">
+          {% for outfit in top_outfits %}
+          <a href="/wardrobe" class="flex items-center justify-between p-2 hover:bg-base-200 rounded">
+            <div class="flex-1">
+              <div class="font-semibold text-sm">{{ outfit.name }}</div>
+              <div class="text-xs opacity-60">{{ outfit.times_worn }} wears • {{ outfit.category }}</div>
+            </div>
+            <div class="text-sm font-semibold text-success">
+              ${{ "%.0f"|format(((outfit.total_tips or 0) + (outfit.total_ppv_revenue or 0)) / 100) }}
+            </div>
+          </a>
+          {% endfor %}
+        </div>
+        <div class="card-actions justify-end mt-2">
+          <a href="/wardrobe" class="link link-primary text-sm">View wardrobe →</a>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+          <span>No outfits tracked. <a href="/wardrobe" class="link">Add items</a>!</span>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Upload CSV Modal -->
+<dialog id="upload_csv_modal" class="modal">
+  <div class="modal-box">
+    <h3 class="font-bold text-lg mb-4">Quick Upload CSV</h3>
+    <form method="post" action="/analytics/upload" enctype="multipart/form-data">
+      <fieldset class="fieldset bg-base-200 border-base-300 rounded-box border p-4">
+        <legend class="fieldset-legend">Import Details</legend>
+        
+        <label class="label">Platform</label>
+        <select name="platform" class="select select-bordered w-full" required>
+          <option value="onlyfans">OnlyFans</option>
+          <option value="patreon">Patreon</option>
+          <option value="other">Other</option>
+        </select>
+
+        <label class="label">CSV File</label>
+        <input type="file" name="csv_file" accept=".csv" class="file-input file-input-bordered w-full" required />
+      </fieldset>
+
+      <div class="modal-action">
+        <button type="submit" class="btn btn-primary">Upload</button>
+        <button type="button" class="btn" onclick="upload_csv_modal.close()">Cancel</button>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop">
+    <button>close</button>
+  </form>
+</dialog>
+{% endblock %}

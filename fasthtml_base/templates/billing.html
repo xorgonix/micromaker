@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}Billing & Subscription - {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <h1 class="text-3xl font-bold">Billing & Subscription</h1>
+
+  <!-- Current Plan -->
+  <div class="card bg-base-100 shadow">
+    <div class="card-body">
+      <h2 class="card-title">Current Plan</h2>
+      <div class="flex items-center gap-4">
+        <div class="badge badge-lg badge-primary">{{ plan_info.plan|upper }}</div>
+        <div class="text-sm opacity-70">
+          Status: <span class="font-semibold">{{ plan_info.status }}</span>
+        </div>
+        {% if plan_info.ends_at %}
+        <div class="text-sm opacity-70">
+          {% if plan_info.status == 'active' %}
+          Renews: {{ plan_info.ends_at[:10] }}
+          {% else %}
+          Ends: {{ plan_info.ends_at[:10] }}
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+      
+      {% if plan_info.plan != 'free' and stripe_customer_id %}
+      <div class="card-actions">
+        <form method="post" action="/billing/portal">
+          <button type="submit" class="btn btn-sm btn-outline">Manage Subscription</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Available Plans -->
+  <h2 class="text-2xl font-bold">Available Plans</h2>
+  
+  <div class="grid md:grid-cols-3 gap-6">
+    {% for plan_id, plan in plans.items() %}
+    <div class="card bg-base-100 shadow {% if plan_id == plan_info.plan %}border-2 border-primary{% endif %}">
+      <div class="card-body">
+        <h3 class="card-title">{{ plan.name }}</h3>
+        <div class="text-3xl font-bold">
+          ${{ plan.price / 100 }}<span class="text-sm font-normal">/mo</span>
+        </div>
+        {% if plan.trial_days %}
+        <div class="badge badge-success">{{ plan.trial_days }}-day free trial</div>
+        {% endif %}
+        
+        <ul class="space-y-2 mt-4">
+          {% for feature in plan.features %}
+          <li class="flex items-start gap-2 text-sm">
+            <svg class="w-5 h-5 text-success mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+            </svg>
+            <span>{{ feature }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        
+        <div class="card-actions mt-4">
+          {% if plan_id == plan_info.plan %}
+          <button class="btn btn-primary btn-block" disabled>Current Plan</button>
+          {% elif plan_id == 'free' %}
+          <button class="btn btn-outline btn-block" disabled>Downgrade via Portal</button>
+          {% else %}
+          <form method="post" action="/billing/checkout" class="w-full">
+            <input type="hidden" name="plan" value="{{ plan_id }}">
+            <button type="submit" class="btn btn-primary btn-block">
+              {% if plan_info.plan == 'free' %}
+              Upgrade to {{ plan.name }}
+              {% else %}
+              Switch to {{ plan.name }}
+              {% endif %}
+            </button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Payment History -->
+  {% if payments %}
+  <div class="card bg-base-100 shadow">
+    <div class="card-body">
+      <h2 class="card-title">Payment History</h2>
+      <div class="overflow-x-auto">
+        <table class="table table-zebra">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Description</th>
+              <th>Amount</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for payment in payments %}
+            <tr>
+              <td>{{ payment.created_at[:10] }}</td>
+              <td>{{ payment.description }}</td>
+              <td>${{ payment.amount / 100 }}</td>
+              <td>
+                <span class="badge {% if payment.status == 'succeeded' %}badge-success{% else %}badge-error{% endif %}">
+                  {{ payment.status }}
+                </span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="alert alert-info">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+    <div class="text-sm">
+      <strong>Secure payments powered by Stripe.</strong>
+      <br>All subscriptions can be canceled anytime. No hidden fees.
+    </div>
+  </div>
+</div>
+{% endblock %}

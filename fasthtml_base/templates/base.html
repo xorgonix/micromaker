@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ theme|default('light') }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ title|default('FastHTML App') }}{% endblock %}</title>
+    
+    <!-- DaisyUI v5 + Tailwind -->
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet" type="text/css" />
+    
+    <!-- HTMX -->
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    
+    <!-- Plotly for charts -->
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    
+    <style>
+        /* Active menu item styling */
+        .menu a.active {
+            background-color: hsl(var(--p));
+            color: hsl(var(--pc));
+            font-weight: 600;
+        }
+        
+        /* Toast notifications */
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            z-index: 9999;
+        }
+        
+        /* Loading spinner */
+        .btn.loading::after {
+            content: "";
+            display: inline-block;
+            width: 1em;
+            height: 1em;
+            margin-left: 0.5em;
+            border: 2px solid currentColor;
+            border-right-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Mobile improvements */
+        @media (max-width: 768px) {
+            .stat {
+                padding: 1rem;
+            }
+            .stat-value {
+                font-size: 1.5rem;
+            }
+            .modal-box {
+                max-width: 95vw;
+            }
+        }
+    </style>
+    
+    {% block head %}{% endblock %}
+</head>
+<body class="min-h-screen bg-base-100">
+    {% include 'navbar.html' %}
+
+    <main class="container mx-auto p-4 space-y-4">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast toast-end"></div>
+
+    <script>
+    // Toast notification system
+    function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        
+        const typeClasses = {
+            'success': 'alert-success',
+            'error': 'alert-error',
+            'warning': 'alert-warning',
+            'info': 'alert-info'
+        };
+        
+        toast.className = `alert ${typeClasses[type] || 'alert-info'} shadow-lg mb-2`;
+        toast.innerHTML = `
+            <div>
+                <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current flex-shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>${message}</span>
+            </div>
+        `;
+        
+        container.appendChild(toast);
+        
+        // Auto-remove after 3 seconds
+        setTimeout(() => {
+            toast.style.transition = 'opacity 0.3s';
+            toast.style.opacity = '0';
+            setTimeout(() => toast.remove(), 300);
+        }, 3000);
+    }
+
+    // Show toast on page load if query params indicate success/error
+    window.addEventListener('DOMContentLoaded', () => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const success = urlParams.get('success');
+        const error = urlParams.get('error');
+        
+        if (success) {
+            showToast(decodeURIComponent(success.replace(/\+/g, ' ')), 'success');
+        }
+        if (error) {
+            showToast(decodeURIComponent(error.replace(/\+/g, ' ')), 'error');
+        }
+    });
+
+    // Add loading state to form submissions
+    document.addEventListener('submit', (e) => {
+        const form = e.target;
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn && !submitBtn.classList.contains('no-loading')) {
+            submitBtn.classList.add('loading');
+            submitBtn.disabled = true;
+        }
+    });
+    </script>
+
+    {% block scripts %}{% endblock %}
+    
+    {% if user %}
+    {% include "partials/chat_drawer.html" %}
+    {% endif %}
+</body>
+</html>

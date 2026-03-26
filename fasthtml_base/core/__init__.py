@@ -1,0 +1,1 @@
+# Core module for FastHTML base app

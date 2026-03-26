@@ -1,0 +1,8 @@
+<div class="chat {% if from_creator %}chat-end{% else %}chat-start{% endif %}">
+  <div class="chat-bubble {% if from_creator %}chat-bubble-primary{% else %}chat-bubble-secondary{% endif %}">
+    {{ text }}
+  </div>
+  <div class="chat-footer text-xs opacity-50">
+    {{ sent_at[11:16] if sent_at else 'Just now' }}
+  </div>
+</div>

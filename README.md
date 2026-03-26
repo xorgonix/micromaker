@@ -1,6 +1,6 @@
 # MicroMaker
 
-MicroMaker is a FastHTML-based creator operations app. It combines analytics, fan messaging, AI-assisted writing, a content planner, wardrobe tracking, Google Calendar sync, Stripe billing, webhooks, and an Ollama-backed chat assistant in a single SQLite-backed application.
+MicroMaker is a FastHTML-based creator operations app. It combines analytics, fan messaging, AI-assisted writing, a content planner, wardrobe tracking, Google Calendar sync, Stripe billing, webhooks, and an AI chat assistant in a single SQLite-backed application.
 
 The application code lives in `fasthtml_base/`. The repository root also contains setup notes, feature docs, and sample data used by the app.
 
@@ -45,7 +45,7 @@ MicroMaker/
 - Python 3.12 or newer
 - Git
 - A local virtual environment
-- Optional: Ollama running locally for AI generation and chat
+- Optional: any OpenAI-compatible AI provider for generation and chat
 - Optional: Stripe test keys for billing flows
 - Optional: Google OAuth credentials for calendar sync
 
@@ -87,13 +87,52 @@ ADMIN_USER=admin
 ADMIN_PASS=supersecret
 ```
 
-Optional AI configuration for local Ollama in OpenAI-compatible mode:
+Optional AI configuration for any OpenAI-compatible provider:
 
 ```env
-OLLAMA_BASE_URL=http://localhost:11434/v1
-OLLAMA_API_KEY=ollama
-OLLAMA_DEFAULT_MODEL=nfw-monica-8b-64k
+AI_PROVIDER_NAME=OpenAI-compatible provider
+AI_PROVIDER_BASE_URL=https://your-provider.example/v1
+AI_PROVIDER_API_KEY=your-api-key
+AI_DEFAULT_MODEL=your-model-name
+AI_AVAILABLE_MODELS=your-model-name,backup-model
 ```
+
+Backward-compatible `OLLAMA_*` variables still work, but the generic `AI_*` variables are the intended production configuration.
+
+Task-specific overrides can be added without code changes by using the `AI_TASK_<TASK>_*` pattern. Current built-in task keys include:
+
+- `chat`
+- `captions`
+- `content_ideas`
+- `dm_response`
+- `ppv_description`
+- `profile_bio`
+- `reengagement`
+- `story`
+- `show_plan`
+- `scripts_status`
+
+Each task can override provider, endpoint, API key, default model, and model list:
+
+```env
+AI_TASK_CHAT_PROVIDER_NAME=OpenRouter
+AI_TASK_CHAT_BASE_URL=https://openrouter.ai/api/v1
+AI_TASK_CHAT_API_KEY=your-openrouter-key
+AI_TASK_CHAT_DEFAULT_MODEL=openai/gpt-4.1-mini
+AI_TASK_CHAT_AVAILABLE_MODELS=openai/gpt-4.1-mini,anthropic/claude-3.7-sonnet
+
+AI_TASK_CAPTIONS_PROVIDER_NAME=OpenAI
+AI_TASK_CAPTIONS_BASE_URL=https://api.openai.com/v1
+AI_TASK_CAPTIONS_API_KEY=your-openai-key
+AI_TASK_CAPTIONS_DEFAULT_MODEL=gpt-4.1-mini
+
+AI_TASK_STORY_PROVIDER_NAME=Anthropic-Gateway
+AI_TASK_STORY_BASE_URL=https://your-gateway.example/v1
+AI_TASK_STORY_API_KEY=your-gateway-key
+AI_TASK_STORY_DEFAULT_MODEL=claude-3-7-sonnet
+```
+
+That means you can route chat, generation, and future tasks such as image analysis through different providers just by adding env vars that follow the same naming pattern.
 
 Optional Stripe configuration:
 
@@ -110,7 +149,14 @@ TRIAL_DAYS=7
 Optional Google Calendar setup:
 
 - Put your Google OAuth client file at `fasthtml_base/credentials.json`
+- Set `APP_BASE_URL` or `PUBLIC_BASE_URL` to your public HTTPS URL when running behind Caddy or another reverse proxy
 - Follow the setup steps in [GOOGLE_CALENDAR_SETUP.md](GOOGLE_CALENDAR_SETUP.md)
+
+Example reverse-proxy setting:
+
+```env
+APP_BASE_URL=https://your-domain.example
+```
 
 ## Running The App
 
@@ -177,8 +223,9 @@ password: supersecret
 
 ### Scripts And Chat
 
-- AI generation and chat use the OpenAI Python client against a local Ollama-compatible endpoint
-- If Ollama is not running, the rest of the app can still be used, but AI-powered routes will fail until configured
+- AI generation and chat use the OpenAI Python client against a configurable OpenAI-compatible endpoint
+- If no provider is configured, the app falls back to the prior local Ollama-style defaults
+- Different AI tasks can use different providers and models through task-specific env overrides
 
 ### Planner And Wardrobe
 
@@ -226,7 +273,7 @@ python test_chat.py
 
 ### Login works but some features fail
 
-- AI features require Ollama or another compatible endpoint
+- AI features require a working OpenAI-compatible endpoint
 - Billing requires valid Stripe keys
 - Calendar sync requires Google OAuth credentials
 

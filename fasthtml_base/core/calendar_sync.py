@@ -1,13 +1,14 @@
 """Google Calendar sync module."""
 import os
 import json
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Dict, Any, Optional
+from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
-from core.db import query_one, execute, query_all
+from core.db import query_one, execute
 
 # OAuth 2.0 scopes
 SCOPES = ['https://www.googleapis.com/auth/calendar']
@@ -35,12 +36,13 @@ def get_user_calendar_auth(user_id: int) -> Optional[Dict[str, Any]]:
 def save_calendar_auth(
     user_id: int,
     access_token: str,
-    refresh_token: str,
+    refresh_token: Optional[str],
     token_expiry: str,
     calendar_id: str = 'primary'
 ) -> None:
     """Save or update Google Calendar auth."""
     existing = get_user_calendar_auth(user_id)
+    stored_refresh_token = refresh_token or (existing['refresh_token'] if existing else None)
     
     if existing:
         execute("""
@@ -48,13 +50,13 @@ def save_calendar_auth(
             SET access_token = ?, refresh_token = ?, token_expiry = ?,
                 calendar_id = ?, updated_at = CURRENT_TIMESTAMP
             WHERE user_id = ?
-        """, [access_token, refresh_token, token_expiry, calendar_id, user_id])
+        """, [access_token, stored_refresh_token, token_expiry, calendar_id, user_id])
     else:
         execute("""
             INSERT INTO google_calendar_auth
             (user_id, access_token, refresh_token, token_expiry, calendar_id, sync_enabled)
             VALUES (?, ?, ?, ?, ?, 1)
-        """, [user_id, access_token, refresh_token, token_expiry, calendar_id])
+        """, [user_id, access_token, stored_refresh_token, token_expiry, calendar_id])
 
 
 def enable_sync(user_id: int, enabled: bool = True) -> None:
@@ -71,6 +73,17 @@ def disconnect_calendar(user_id: int) -> None:
     execute("DELETE FROM google_calendar_auth WHERE user_id = ?", [user_id])
 
 
+def parse_token_expiry(token_expiry: Optional[str]) -> Optional[datetime]:
+    """Parse stored expiry timestamps safely."""
+    if not token_expiry:
+        return None
+
+    try:
+        return datetime.fromisoformat(token_expiry.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+
+
 def get_credentials(user_id: int) -> Optional[Credentials]:
     """Get Google credentials for user."""
     auth = get_user_calendar_auth(user_id)
@@ -85,12 +98,23 @@ def get_credentials(user_id: int) -> Optional[Credentials]:
         client_secret=get_client_secret(),
         scopes=SCOPES
     )
+    creds.expiry = parse_token_expiry(auth['token_expiry'])
     
-    # Check if token expired
-    if auth['token_expiry']:
-        expiry = datetime.fromisoformat(auth['token_expiry'])
-        if datetime.now() >= expiry:
-            # Token expired, needs refresh
+    if creds.expired:
+        if not creds.refresh_token:
+            return None
+
+        try:
+            creds.refresh(Request())
+            save_calendar_auth(
+                user_id,
+                creds.token,
+                creds.refresh_token or auth['refresh_token'],
+                creds.expiry.isoformat() if creds.expiry else None,
+                auth['calendar_id'] or 'primary'
+            )
+        except Exception as e:
+            print(f"Google Calendar token refresh failed: {e}")
             return None
     
     return creds

@@ -15,8 +15,8 @@
                 <li><a href="/messages" class="{% if request.path.startswith('/messages') %}active{% endif %}">Messages</a></li>
                 <li><a href="/planner" class="{% if request.path.startswith('/planner') %}active{% endif %}">Planner</a></li>
                 <li><a href="/wardrobe" class="{% if request.path.startswith('/wardrobe') %}active{% endif %}">Wardrobe</a></li>
-                <li><a href="/scripts" class="{% if request.path.startswith('/scripts') %}active{% endif %}">AI Scripts</a></li>
-                <li><label for="chat-drawer" class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>AI Chat Assistant</label></li>
+                <li><a href="/scripts" class="{% if request.path.startswith('/scripts') %}active{% endif %}">Content Assistant</a></li>
+                <li><label for="chat-drawer" class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>Chat Assistant</label></li>
                 {% if user.is_admin %}
                 <li><a href="/admin" class="{% if request.path.startswith('/admin') %}active{% endif %}">Admin</a></li>
                 {% endif %}
@@ -57,7 +57,7 @@
             <li><a href="/messages" class="{% if request.path.startswith('/messages') %}active{% endif %}">Messages</a></li>
             <li><a href="/planner" class="{% if request.path.startswith('/planner') %}active{% endif %}">Planner</a></li>
             <li><a href="/wardrobe" class="{% if request.path.startswith('/wardrobe') %}active{% endif %}">Wardrobe</a></li>
-            <li><a href="/scripts" class="{% if request.path.startswith('/scripts') %}active{% endif %}">AI Scripts</a></li>
+            <li><a href="/scripts" class="{% if request.path.startswith('/scripts') %}active{% endif %}">Content Assistant</a></li>
             {% if user.is_admin %}
             <li><a href="/admin" class="{% if request.path.startswith('/admin') %}active{% endif %}">Admin</a></li>
             {% endif %}
@@ -70,7 +70,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
             </svg>
-            <span class="hidden sm:inline">AI Chat</span>
+            <span class="hidden sm:inline">Assistant</span>
         </label>
         <span class="text-sm hidden sm:inline">{{ user.username }}</span>
         <a href="/logout" class="btn btn-sm btn-outline">Logout</a>

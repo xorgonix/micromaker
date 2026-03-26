@@ -78,7 +78,7 @@ The included `sample_earnings.csv` contains:
 - **Frontend**: HTMX + Tailwind + DaisyUI v4
 - **Templates**: Jinja2
 - **Database**: SQLite
-- **AI Ready**: Ollama integration prepared
+- **AI Ready**: OpenAI-compatible provider integration prepared
 
 ---
 
@@ -156,7 +156,7 @@ ADMIN_PASS=supersecret
 Want to extend the system?
 
 1. **Add Charts**: Integrate Plotly for visualizations
-2. **AI Captions**: Connect Ollama for content generation  
+2. **AI Captions**: Connect your preferred AI provider for content generation  
 3. **Content Planner**: Build the calendar module
 4. **Wardrobe Tracker**: Link outfits to performance
 5. **Export Data**: Add CSV/JSON export functionality

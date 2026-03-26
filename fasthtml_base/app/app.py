@@ -7,8 +7,11 @@ import os
 import sys
 import json
 
+BASE_DIR = os.path.dirname(os.path.dirname(__file__))
+load_dotenv(os.path.join(BASE_DIR, ".env"))
+
 # Add parent directory to path for core imports
-sys.path.append(os.path.dirname(os.path.dirname(__file__)))
+sys.path.append(BASE_DIR)
 
 from core.db import setup_database, query_one, query_all, execute
 from core.auth import get_current_user, authenticate_user, login_user, logout_user
@@ -19,7 +22,7 @@ from core.messages import (get_threads_list, get_thread_with_fan, get_thread_mes
                            send_message, mark_thread_read, get_or_create_fan, get_or_create_thread,
                            get_templates, create_template, update_template, delete_template, format_cents_msg,
                            use_template, fill_template_vars)
-from core.scripts import (generate_captions, generate_content_ideas, test_ollama_connection,
+from core.scripts import (generate_captions, generate_content_ideas, test_ai_provider_connection,
                           generate_dm_response, generate_ppv_description, generate_profile_bio, generate_reengagement,
                           generate_story, generate_show_plan)
 from core.planner import (create_post, update_post, delete_post, get_post, 
@@ -38,16 +41,13 @@ from core.billing import (PLANS, get_user_plan, create_checkout_session, create_
                           handle_payment_succeeded)
 from core.chat import (create_thread, get_user_threads, send_chat_message, get_thread_messages,
                        get_usage_this_month, save_prompt, get_saved_prompts, use_saved_prompt, delete_prompt,
-                       delete_thread, AVAILABLE_MODELS)
-
-# Load environment variables
-load_dotenv()
+                       delete_thread, AVAILABLE_MODELS, get_chat_available_models)
 
 # Initialize database
 setup_database()
 
 # Configure Jinja2 templates
-templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "..", "templates"))
+templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
 
 # Create FastHTML app
 app, rt = fast_app(
@@ -57,7 +57,6 @@ app, rt = fast_app(
         Link(href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css", rel="stylesheet", type="text/css"),
         Script("""
             tailwind.config = {
-                plugins: [require('daisyui'),],
                 daisyui: { themes: ["light", "dark", "cupcake", "retro", "cyberpunk", "valentine", "aqua"], },
             }
         """),
@@ -98,7 +97,7 @@ def ThemeDropdown():
 def Navbar(user):
     return Nav(cls="navbar bg-base-100 border-b sticky top-0 z-40")(
         Div(cls="navbar-start")(
-            A("🚀 My App", href="/", cls="btn btn-ghost text-xl")
+            A("CreatorOps", href="/", cls="btn btn-ghost text-xl")
         ),
         Div(cls="navbar-center hidden md:flex")(
             Ul(cls="menu menu-horizontal px-1")(
@@ -131,6 +130,19 @@ def Shell(title: str, user, *content):
         )
     )
 
+
+def get_external_base_url(request):
+    public_base_url = os.getenv("PUBLIC_BASE_URL") or os.getenv("APP_BASE_URL")
+    if public_base_url:
+        return public_base_url.rstrip("/")
+
+    forwarded_proto = request.headers.get("x-forwarded-proto")
+    forwarded_host = request.headers.get("x-forwarded-host")
+    if forwarded_proto and forwarded_host:
+        return f"{forwarded_proto}://{forwarded_host}"
+
+    return f"{request.url.scheme}://{request.url.netloc}"
+
 @rt("/")
 def root(request):
     user = get_current_user(request)
@@ -138,8 +150,8 @@ def root(request):
         return RedirectResponse("/dashboard", status_code=302)
     return Shell("Welcome", user,
         Div(
-            H1("Welcome to the App!", cls="text-4xl font-bold text-center"),
-            P("Please login or register to continue.", cls="text-center"),
+            H1("Welcome to CreatorOps", cls="text-4xl font-bold text-center"),
+            P("Sign in or create an account to continue.", cls="text-center"),
             cls="hero py-16 bg-base-200 rounded-box"
         )
     )
@@ -928,8 +940,8 @@ def scripts_page(request):
     if request.query_params.get("error"):
         errors.append(request.query_params.get("error"))
     
-    # Test Ollama connection
-    ollama_status = test_ollama_connection()
+    # Test AI provider connection
+    ai_status = test_ai_provider_connection()
     
     tab = request.query_params.get("tab", "captions")
     return templates.TemplateResponse("scripts/generator_tabs.html", {
@@ -938,7 +950,7 @@ def scripts_page(request):
         "tab": tab,
         "messages": messages,
         "errors": errors,
-        "ollama_status": ollama_status
+        "ai_status": ai_status
     })
 
 @rt("/scripts/generate", methods=["POST"])
@@ -961,9 +973,6 @@ async def scripts_generate(request):
     # Generate captions
     captions = generate_captions(content_type, tone, length, context, count)
     
-    # Test Ollama connection
-    ollama_status = test_ollama_connection()
-    
     return templates.TemplateResponse("scripts/generator_tabs.html", {
         "request": request,
         "user": user,
@@ -985,9 +994,6 @@ async def scripts_ideas(request):
     
     # Generate ideas
     ideas = generate_content_ideas(niche, performance, count)
-    
-    # Test Ollama connection
-    ollama_status = test_ollama_connection()
     
     return templates.TemplateResponse("scripts/generator_tabs.html", {
         "request": request,
@@ -1453,7 +1459,7 @@ def calendar_connect(request):
         return RedirectResponse("/login", status_code=302)
     
     try:
-        redirect_uri = f"{request.url.scheme}://{request.url.netloc}/calendar/oauth/callback"
+        redirect_uri = f"{get_external_base_url(request)}/calendar/oauth/callback"
         flow = create_oauth_flow(redirect_uri)
         authorization_url, state = flow.authorization_url(
             access_type='offline',
@@ -1479,7 +1485,7 @@ def calendar_oauth_callback(request):
         return RedirectResponse("/login", status_code=302)
     
     try:
-        redirect_uri = f"{request.url.scheme}://{request.url.netloc}/calendar/oauth/callback"
+        redirect_uri = f"{get_external_base_url(request)}/calendar/oauth/callback"
         flow = create_oauth_flow(redirect_uri)
         flow.fetch_token(code=request.query_params.get('code'))
         
@@ -1768,6 +1774,22 @@ def chat_threads_api(request):
         traceback.print_exc()
         return Response(content=json.dumps({"error": str(e)}), status_code=500, media_type="application/json")
 
+@rt("/chat/models")
+def chat_models_api(request):
+    """Get chat-allowed models for the configured provider."""
+    user = get_current_user(request)
+    if not user:
+        return Response(content='{"error": "Not authenticated"}', status_code=401, media_type="application/json")
+
+    models = get_chat_available_models()
+    return Response(
+        content=json.dumps({
+            "models": models,
+            "default_model": models[0] if models else None,
+        }),
+        media_type="application/json"
+    )
+
 @rt("/chat/thread/create", methods=["POST"])
 async def chat_create_thread(request):
     """Create new chat thread."""
@@ -1812,7 +1834,7 @@ async def chat_send_message(request, thread_id: int):
     ai_response = send_chat_message(thread_id, message, user['id'])
     
     if ai_response is None:
-        return Response(content='{"error": "Chat limit exceeded. Upgrade for more!"}', status_code=429, media_type="application/json")
+        return Response(content='{"error": "Assistant message limit reached for this billing period."}', status_code=429, media_type="application/json")
     
     return Response(content=json.dumps({'response': ai_response}), media_type="application/json")
 

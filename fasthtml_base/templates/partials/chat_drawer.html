@@ -1,17 +1,17 @@
-<!-- AI Chat Assistant Drawer - Include in base.html -->
+<!-- Chat Assistant Drawer - Include in base.html -->
 <div class="drawer drawer-end z-50">
   <input id="chat-drawer" type="checkbox" class="drawer-toggle" />
   <div class="drawer-side">
     <label for="chat-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
     <div class="menu bg-base-100 min-h-full w-96 p-4">
       <div class="flex justify-between items-center mb-4">
-        <h2 class="text-2xl font-bold">AI Chat</h2>
+        <h2 class="text-2xl font-bold">Chat Assistant</h2>
         <label for="chat-drawer" class="btn btn-sm btn-circle btn-ghost">✕</label>
       </div>
 
       <!-- Usage Display -->
       <div class="alert alert-info text-xs mb-4" id="usage-display">
-        <span>Loading usage...</span>
+        <span>Loading plan usage...</span>
       </div>
 
       <!-- Thread Selector -->
@@ -28,7 +28,7 @@
 
       <!-- Chat Messages -->
       <div id="chat-messages" class="flex-1 overflow-y-auto space-y-3 mb-4 max-h-96 border border-base-300 rounded-lg p-3">
-        <div class="text-center text-sm opacity-60">Start a conversation...</div>
+        <div class="text-center text-sm opacity-60">Start a new conversation...</div>
       </div>
 
       <!-- Input -->
@@ -36,7 +36,7 @@
         <input type="text" 
                id="chat-input" 
                class="input input-bordered input-sm flex-1" 
-               placeholder="Ask anything..." 
+               placeholder="Ask a question or draft a prompt..." 
                autocomplete="off" />
         <button type="submit" class="btn btn-primary btn-sm no-loading" id="chat-submit">
           <span id="send-text">Send</span>
@@ -50,6 +50,28 @@
 <script>
 let currentThreadId = null;
 let drawerInitialized = false;
+let AVAILABLE_MODELS = [];
+
+async function loadAvailableModels() {
+  if (AVAILABLE_MODELS.length > 0) return AVAILABLE_MODELS;
+
+  try {
+    const res = await fetch('/chat/models', {
+      credentials: 'same-origin'
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      throw new Error('Failed to load chat models: ' + text);
+    }
+    const data = JSON.parse(text);
+    AVAILABLE_MODELS = Array.isArray(data.models) ? data.models : [];
+  } catch (error) {
+    console.error('Error loading available models:', error);
+    AVAILABLE_MODELS = [];
+  }
+
+  return AVAILABLE_MODELS;
+}
 
 // Load usage on open
 document.addEventListener('DOMContentLoaded', function() {
@@ -58,6 +80,7 @@ document.addEventListener('DOMContentLoaded', function() {
     drawer.addEventListener('change', function(e) {
       if (e.target.checked && !drawerInitialized) {
         drawerInitialized = true;
+        loadAvailableModels();
         loadUsage();
         loadThreads();
       }
@@ -78,11 +101,11 @@ async function loadUsage() {
     }
     const data = JSON.parse(text);
     document.getElementById('usage-display').innerHTML = 
-      `<span>${data.used}/${data.limit} chats used (${data.plan})</span>`;
+      `<span>${data.used}/${data.limit} assistant messages used this month (${data.plan})</span>`;
   } catch (error) {
     console.error('Error loading usage:', error);
     document.getElementById('usage-display').innerHTML = 
-      `<span class="text-error">Error loading usage</span>`;
+      `<span class="text-error">Unable to load usage</span>`;
   }
 }
 
@@ -117,7 +140,7 @@ async function loadThread(threadId) {
   if (!threadId) {
     currentThreadId = null;
     document.getElementById('chat-messages').innerHTML = 
-      '<div class="text-center text-sm opacity-60">Start a conversation...</div>';
+      '<div class="text-center text-sm opacity-60">Start a new conversation...</div>';
     return;
   }
   
@@ -289,14 +312,16 @@ async function showPromptLibrary() {
 }
 
 async function showSettings() {
+  const models = await loadAvailableModels();
   const thread = currentThreadId ? await fetch(`/chat/thread/${currentThreadId}`, {credentials: 'same-origin'}).then(r => r.json()) : null;
+  const selectedModel = thread && thread.model_name ? thread.model_name : (models[0] || '');
   
   let html = `
     <div class="space-y-4">
       <div>
         <label class="label">AI Model</label>
         <select id="model-select" class="select select-bordered w-full select-sm">
-          ${AVAILABLE_MODELS.map(m => `<option value="${m}" ${thread && thread.model_name === m ? 'selected' : ''}>${m}</option>`).join('')}
+          ${models.map(m => `<option value="${m}" ${selectedModel === m ? 'selected' : ''}>${m}</option>`).join('')}
         </select>
       </div>
       
@@ -416,8 +441,6 @@ async function deleteThread(id) {
   loadThreads();
 }
 
-// Make models available globally
-const AVAILABLE_MODELS = ['nfw-monica-8b-64k', 'llama3.2', 'mistral', 'codellama'];
 </script>
 
 <!-- Modal for Settings/Prompts/Manager -->

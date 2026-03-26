@@ -1,14 +1,8 @@
 """AI Chat Assistant with usage tracking and limits."""
 from datetime import datetime
 from typing import Dict, Any, List, Optional
-from openai import OpenAI
 from core.db import query_all, query_one, execute
-from core.scripts import DEFAULT_MODEL
-
-client = OpenAI(
-    base_url="http://localhost:11434/v1",
-    api_key="ollama"
-)
+from core.scripts import get_ai_client, get_available_models, get_default_model
 
 # Usage limits per plan (messages per month)
 USAGE_LIMITS = {
@@ -18,12 +12,11 @@ USAGE_LIMITS = {
 }
 
 # Available models
-AVAILABLE_MODELS = [
-    'nfw-monica-8b-64k',
-    'llama3.2',
-    'mistral',
-    'codellama',
-]
+AVAILABLE_MODELS = get_available_models("chat")
+
+
+def get_chat_available_models() -> List[str]:
+    return get_available_models("chat")
 
 
 def get_usage_this_month(user_id: int) -> Dict[str, int]:
@@ -68,7 +61,7 @@ def increment_usage(user_id: int) -> bool:
 def create_thread(user_id: int, title: str, model: str = None, system_prompt: str = None) -> int:
     """Create new chat thread."""
     if not model:
-        model = DEFAULT_MODEL
+        model = get_default_model("chat")
     
     thread_id = execute("""
         INSERT INTO chat_thread (user_id, title, model_name, system_prompt)
@@ -143,7 +136,7 @@ def send_chat_message(thread_id: int, user_message: str, user_id: int) -> Option
     
     # Get AI response
     try:
-        response = client.chat.completions.create(
+        response = get_ai_client("chat").chat.completions.create(
             model=thread['model_name'],
             messages=api_messages,
             temperature=0.7,

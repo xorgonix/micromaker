@@ -78,6 +78,8 @@ python -m pip install -e .
 
 Create `fasthtml_base/.env` for local settings. The app will start with defaults for some values, but a real `SECRET_KEY` is recommended.
 
+The quickest starting point is to copy values from `fasthtml_base/.env.example` and then adjust them for your local or production environment.
+
 Minimum local configuration:
 
 ```env
